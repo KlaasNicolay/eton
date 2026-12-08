@@ -1,0 +1,19 @@
+{
+  // Eton als zelfstandige app: de map public is de app zelf, src/worker.js is de server erachter.
+  "name": "eton",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public" },
+  "durable_objects": {
+    "bindings": [{ "name": "STORE", "class_name": "Store" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "observability": { "enabled": true },
+  "vars": {
+    // Het Claude-model dat de voedingswaarden schat, en het maximum aantal berekeningen per dag.
+    "CLAUDE_MODEL": "claude-opus-5-5",
+    "DAILY_AI_LIMIT": "300"
+  }
+  // Geheimen (zet je in Cloudflare, niet hier): ANTHROPIC_API_KEY en APP_CODE.
+}

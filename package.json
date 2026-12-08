@@ -1,0 +1,17 @@
+{
+  "name": "eton",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Eetdagboek waar je tegen kunt praten of een foto naar stuurt",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
