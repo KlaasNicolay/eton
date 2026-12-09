@@ -37,7 +37,8 @@ Een installeerbare web-app met een klein eigen servertje op Cloudflare Workers:
 | Onderdeel | Bestand | Wat het doet |
 |-----------|---------|--------------|
 | App | `public/` | de pagina, het app-icoon, `manifest.webmanifest` en `sw.js` (opent ook zonder internet) |
-| Server | `src/worker.js` | vraagt Claude om de schatting en bewaart je dagboek |
+| Server | `src/worker.js` | vraagt Claude om de schatting, schrijft ingesproken opnames uit en bewaart je dagboek |
+| Spraak | Workers AI (Whisper) | zet wat je inspreekt om in tekst; draait bij Cloudflare, zonder extra sleutel |
 | Opslag | Durable Object `Store` | één privé dagboek, gedeeld door al je apparaten |
 | Instellingen | `wrangler.jsonc` | naam, opslag en de twee variabelen hieronder |
 
@@ -68,8 +69,9 @@ npx wrangler secret put APP_CODE
 adres dat `wrangler deploy` toont, vul bij de eerste berekening je code in en kies in
 je browser "Zet op beginscherm".
 
-Het kan ook zonder terminal: importeer deze repository in het Cloudflare-dashboard
-onder Workers en zet de twee geheimen bij Settings → Variables and Secrets.
+Het kan ook zonder terminal: koppel deze repository in het Cloudflare-dashboard aan een
+Worker (Settings → Builds) en zet de twee geheimen bij Settings → Variables and Secrets.
+Elke push naar de gekoppelde branch wordt dan vanzelf gepubliceerd.
 
 #### Instellingen in `wrangler.jsonc`
 

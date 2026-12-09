@@ -1,6 +1,7 @@
 // De server achter de zelfstandige Eton-app.
 //
 // - /api/ai      laat Claude tekst en foto's omzetten in producten met voedingswaarden
+// - /api/transcribe  schrijft een ingesproken opname uit (Whisper via Workers AI)
 // - /api/store   bewaart het dagboek, zodat het op elk apparaat hetzelfde is
 // - al het andere komt uit de map public (de app zelf)
 //
@@ -52,6 +53,8 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_PROMPT = 8000;            // tekens
 const MAX_IMAGE = 7_000_000;        // base64-tekens, ruim 5 MB aan foto
 const MAX_DOC = 250_000;            // tekens per opgeslagen document
+const MAX_AUDIO = 4_000_000;        // base64-tekens, ruim een minuut spraak
+const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|day-\d{4}-\d{2}-\d{2})$/;
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
 const FALLBACK_MODELS = /^claude-(fable-5|opus-5|sonnet-5-5)/;
@@ -202,6 +205,38 @@ async function handleAi(request, env) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Spraak: een opname uitschrijven                                     */
+/* ------------------------------------------------------------------ */
+
+async function handleTranscribe(request, env) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!env.AI) return json({ error: 'not_configured' }, 503);
+
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  const audio = body?.audio;
+  if (typeof audio !== 'string' || !audio.length || audio.length > MAX_AUDIO) return json({ error: 'bad_audio' }, 400);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const limit = parseInt(env.DAILY_AI_LIMIT, 10) || 300;
+  if (!(await store(env).countAi(today, limit))) return json({ error: 'daily_limit' }, 429);
+
+  try {
+    const out = await env.AI.run(SPEECH_MODEL, {
+      audio,
+      language: 'nl',
+      vad_filter: true,
+      // Een voorbeeldzin helpt bij Nederlandse producten en hoeveelheden.
+      initial_prompt: 'Eetdagboek: twee boterhammen met kaas, een glas halfvolle melk, 200 gram kwark en een appel.',
+    });
+    return json({ text: String(out?.text || '').trim() });
+  } catch (error) {
+    console.error('Uitschrijven mislukte:', error?.message || error);
+    return json({ error: 'upstream_error' }, 502);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 
 export default {
   async fetch(request, env) {
@@ -210,8 +245,9 @@ export default {
     if (!env.APP_CODE) return json({ error: 'not_configured' }, 503);
     if (!(await authorized(request, env))) return json({ error: 'need_code' }, 401);
 
-    if (url.pathname === '/api/ping') return json({ ok: true, ai: !!env.ANTHROPIC_API_KEY });
+    if (url.pathname === '/api/ping') return json({ ok: true, ai: !!env.ANTHROPIC_API_KEY, speech: !!env.AI });
     if (url.pathname === '/api/ai') return handleAi(request, env);
+    if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/store' || url.pathname.startsWith('/api/store/')) return handleStore(request, env, url);
     return json({ error: 'not_found' }, 404);
   },

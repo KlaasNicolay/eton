@@ -9,6 +9,10 @@
     "bindings": [{ "name": "STORE", "class_name": "Store" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  // Spraakherkenning (Whisper) voor het inspreken; draait bij Cloudflare zelf, zonder extra sleutel.
+  "ai": { "binding": "AI" },
+  "workers_dev": true,
+  "preview_urls": false,
   "observability": { "enabled": true },
   "vars": {
     // Het Claude-model dat de voedingswaarden schat, en het maximum aantal berekeningen per dag.

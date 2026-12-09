@@ -1425,8 +1425,12 @@ function micChange(state, reason) {
   micState = state;
   paintMic();
   if (state === 'listening') setStatus('Ik luister. Tik op stop als je klaar bent.');
+  if (state === 'transcribing') setStatus('Ik schrijf uit wat je zei…', 'busy');
   if (state !== 'idle') return;
   micPartial('');
+  if (reason === 'need_code') { if (sheetMode === 'input') openCode(() => openInput(draft.meal)); return; }
+  if (reason === 'no_speech') { setStatus('Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.', 'err'); return; }
+  if (reason === 'daily_limit' || reason === 'offline' || reason === 'not_configured') { setStatus(aiMessage({ code: reason }), 'err'); return; }
   if (reason === 'not_granted') { mic = null; paintMic(); paintComposer(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err'); return; }
   if (reason === 'rate_limited') setStatus('De microfoon is even bezet. Probeer het zo nog eens.', 'err');
   else if (reason === 'upstream_error') setStatus('De microfoon werkte niet. Probeer het opnieuw of typ het.', 'err');
@@ -1436,6 +1440,7 @@ function micChange(state, reason) {
 function paintMic() {
   if (!micBtnEl) return;
   micBtnEl.hidden = !mic;
+  micBtnEl.disabled = micState === 'transcribing';
   const live = micState === 'listening' || micState === 'starting';
   micBtnEl.classList.toggle('live', live);
   micBtnEl.setAttribute('aria-label', live ? 'Stop met luisteren' : 'Inspreken');
@@ -1444,7 +1449,7 @@ function paintMic() {
 function toggleMic() {
   if (!mic) return;
   if (micState === 'idle') { autoParse = true; mic.start(); }
-  else mic.stop();
+  else if (micState !== 'transcribing') mic.stop();
 }
 
 function makeClaudeMic(d) {
@@ -1493,12 +1498,94 @@ function makeBrowserMic(SR) {
     stop() { byUser = true; try { rec?.stop(); } catch (e) {} return Promise.resolve(); },
   };
 }
+// In de eigen app: neem op en laat de server het uitschrijven. Dat werkt ook op een
+// telefoon waar de spraakherkenning van de browser ontbreekt of hapert.
+const MAX_SPEECH_MS = 60000;
+function wavFrom(samples, rate) {
+  const dv = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) dv.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); dv.setUint32(4, 36 + samples.length * 2, true); str(8, 'WAVEfmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  str(36, 'data'); dv.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) { const v = Math.max(-1, Math.min(1, samples[i])); dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  return new Blob([dv], { type: 'audio/wav' });
+}
+// Elke browser neemt in een eigen formaat op; 16 kHz mono WAV leest de server altijd.
+async function toWav(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!AC || !OAC) return blob;
+  const ctx = new AC();
+  try {
+    const data = await blob.arrayBuffer();
+    const buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(data, res, rej); if (p && p.catch) p.catch(rej); });
+    const rate = 16000;
+    const off = new OAC(1, Math.max(1, Math.ceil(buf.duration * rate)), rate);
+    const src = off.createBufferSource();
+    src.buffer = buf; src.connect(off.destination); src.start();
+    return wavFrom((await off.startRendering()).getChannelData(0), rate);
+  } catch (e) { return blob; }
+  finally { try { ctx.close(); } catch (e) {} }
+}
+async function transcribe(blob) {
+  if (!getCode()) throw { code: 'need_code' };
+  const audio = await toWav(blob);
+  let r;
+  try { r = await fetch('/api/transcribe', { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ audio: await toBase64(audio) }) }); }
+  catch (e) { throw { code: 'offline' }; }
+  if (!r.ok) {
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    throw { code: j.error || (r.status === 401 ? 'need_code' : 'upstream_error') };
+  }
+  return String((await r.json()).text || '').trim();
+}
+function makeRecorderMic() {
+  let rec = null, stream = null, chunks = [], timer = null;
+  const release = () => { clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const self = {
+    async start() {
+      micChange('starting');
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { micChange('idle', e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'not_granted' : 'upstream_error'); return; }
+      const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+      try { rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined); }
+      catch (e) { release(); micChange('idle', 'upstream_error'); return; }
+      chunks = [];
+      const mine = rec;
+      mine.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      mine.onerror = () => { release(); micChange('idle', 'upstream_error'); };
+      mine.onstop = async () => {
+        release();
+        const blob = new Blob(chunks, { type: mine.mimeType || type || 'audio/webm' });
+        chunks = [];
+        if (!blob.size) { micChange('idle', 'no_speech'); return; }
+        micChange('transcribing');
+        try {
+          const text = await transcribe(blob);
+          if (!text) { micChange('idle', 'no_speech'); return; }
+          micFinal((taEl ? taEl.value : draft.text) ? ' ' + text : text);
+          micChange('idle', 'stopped');
+        } catch (e) {
+          micChange('idle', ['need_code', 'daily_limit', 'offline', 'not_configured'].includes(e?.code) ? e.code : 'upstream_error');
+        }
+      };
+      mine.start();
+      micChange('listening');
+      timer = setTimeout(() => self.stop(), MAX_SPEECH_MS);
+    },
+    stop() { clearTimeout(timer); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {} return Promise.resolve(); },
+  };
+  return self;
+}
 function initMic() {
   if (window.claude?.use) {
     window.claude.use('dictation').then(d => { if (d) { mic = makeClaudeMic(d); paintComposer(); paintMic(); } }).catch(() => {});
   } else {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) { mic = makeBrowserMic(SR); paintComposer(); }
+    if (ON_WEB && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) { mic = makeRecorderMic(); paintComposer(); }
+    else if (SR) { mic = makeBrowserMic(SR); paintComposer(); }
   }
 }
 function paintComposer() {
