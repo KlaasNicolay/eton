@@ -227,12 +227,13 @@ async function handleTranscribe(request, env) {
       language: 'nl',
       vad_filter: true,
       // Een voorbeeldzin helpt bij Nederlandse producten en hoeveelheden.
-      initial_prompt: 'Eetdagboek: twee boterhammen met kaas, een glas halfvolle melk, 200 gram kwark en een appel.',
+      initial_prompt: 'Vanochtend at ik twee boterhammen met kaas, een glas halfvolle melk, 200 gram kwark en een appel.',
     });
     return json({ text: String(out?.text || '').trim() });
   } catch (error) {
-    console.error('Uitschrijven mislukte:', error?.message || error);
-    return json({ error: 'upstream_error' }, 502);
+    const detail = String(error?.message || error).slice(0, 300);
+    console.error('Uitschrijven mislukte:', detail);
+    return json({ error: 'upstream_error', detail }, 502);
   }
 }
 
