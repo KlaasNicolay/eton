@@ -307,6 +307,27 @@ textarea.input { resize: none; line-height: 1.4; }
 .slider-row output b { color: var(--ink); }
 .slider-row input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
 
+/* ---------- Inloggen (alleen de eigen app) ---------- */
+#auth {
+  position: absolute; inset: 0; z-index: 30; overflow-y: auto;
+  background: linear-gradient(160deg, var(--hero-a), var(--hero-b)); color: var(--hero-ink);
+  display: flex; flex-direction: column; justify-content: center; gap: 18px;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+}
+#auth .auth-brand { font-family: var(--font-display); font-weight: 800; font-size: 40px; letter-spacing: -.03em; line-height: 1; }
+#auth .auth-sub { opacity: .85; margin-top: 6px; }
+#auth .auth-wait { display: flex; gap: 10px; align-items: center; opacity: .9; }
+#auth form { background: var(--surface); color: var(--ink); border-radius: 26px; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .25); }
+#auth form h1 { font-family: var(--font-display); font-size: 23px; font-weight: 700; letter-spacing: -.01em; }
+#auth .auth-switch { text-align: center; font-size: 14.5px; }
+.member { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.member:first-child { border-top: 0; }
+.member .who { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.member .who b { display: block; }
+.sheet-body h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.sheet-body section + section { border-top: 1px solid var(--line); padding-top: 16px; }
+.copybox { background: var(--inset); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
+
 /* ---------- Invoerblad ---------- */
 #backdrop { position: absolute; inset: 0; background: rgba(8, 18, 13, .5); z-index: 10; }
 #sheet {
@@ -545,16 +566,36 @@ const MACROS = [
   { k: 'f', label: 'Vet', cls: 'c-fat', kcal: 9 },
 ];
 const WATER_GOAL = 8;
-const LS_KEY = 'eton:v1';
-const CODE_KEY = 'eton:code';
 // Eton draait op twee plekken: als pagina in Claude, of als zelfstandige app met een eigen server.
 const IN_CLAUDE = !!window.claude?.use;
 const ON_WEB = location.protocol === 'https:' || location.protocol === 'http:';
+// In de eigen app log je in; elk account heeft een eigen dagboek, ook op een gedeeld apparaat.
+const SESSION_KEY = 'eton:session';
+function readSession() {
+  try { const v = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return v && v.token && v.user && v.user.id ? v : null; }
+  catch (e) { return null; }
+}
+let session = IN_CLAUDE ? null : readSession();
+function setSession(v) {
+  session = v;
+  try { if (v) localStorage.setItem(SESSION_KEY, JSON.stringify(v)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+const LS_KEY = session ? 'eton:v1:' + session.user.id : 'eton:v1';
 const PLACEHOLDER = 'Bijvoorbeeld: twee volkoren boterhammen met kaas en een glas halfvolle melk';
 
-function getCode() { try { return localStorage.getItem(CODE_KEY) || ''; } catch (e) { return ''; } }
-function setCode(v) { try { localStorage.setItem(CODE_KEY, v); } catch (e) {} }
-const apiHeaders = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + getCode() });
+const apiHeaders = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + (session ? session.token : '') });
+// De sessie is verlopen of het account bestaat niet meer: terug naar het inlogscherm.
+function expired() { setSession(null); location.reload(); }
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch('/api' + path, { method, headers: apiHeaders(), body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw { code: 'offline' }; }
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && j.error === 'need_login' && session) expired();
+  if (!r.ok) throw { code: j.error || 'upstream_error' };
+  return j;
+}
 
 const defaultProfile = () => ({
   u: 0, sex: '', age: null, height: null, activity: 1.375,
@@ -712,7 +753,8 @@ async function ensureDay(date) {
 function makeApiRemote() {
   const call = async (method, path, body) => {
     const r = await fetch('/api/store' + path, { method, headers: apiHeaders(), body: body ? JSON.stringify(body) : undefined });
-    if (!r.ok) throw { code: r.status === 401 ? 'need_code' : 'unavailable' };
+    if (r.status === 401 && session) expired();
+    if (!r.ok) throw { code: 'unavailable' };
     return r.json();
   };
   return {
@@ -728,7 +770,7 @@ function makeApiRemote() {
 }
 async function initRemote() {
   if (!IN_CLAUDE) {
-    if (!ON_WEB || !getCode() || remote) return;
+    if (!ON_WEB || !session || remote) return;
     remote = makeApiRemote();
     await pull();
     return;
@@ -1209,7 +1251,20 @@ function renderGoals() {
   });
   const appRows = [];
   if (!IN_CLAUDE && ON_WEB) {
-    appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => openCode() }, getCode() ? 'Toegangscode wijzigen' : 'Toegangscode invullen')));
+    if (session) {
+      const u = session.user;
+      kids.push(h('section', { class: 'card stackf' },
+        h('h2', { text: 'Je account' }),
+        h('p', {}, h('b', { text: u.name }), h('span', { class: 'muted', text: ' · ' + u.email })),
+        u.role === 'owner' ? h('p', { class: 'small muted', text: 'Je bent beheerder: jij stelt de Claude-sleutel in en nodigt anderen uit.' }) : null,
+        h('div', { class: 'chips' },
+          u.role === 'owner' ? h('button', { type: 'button', class: 'btn sm', onclick: openAdmin }, 'Beheer en uitnodigen') : null,
+          h('button', { type: 'button', class: 'btn sm ghost', onclick: openPassword }, 'Wachtwoord wijzigen'),
+          h('button', { type: 'button', class: 'btn sm plain', onclick: signOut }, 'Uitloggen'),
+          u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
+    } else if (hasBackend) {
+      appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
+    }
     const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Eton op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
   }
@@ -1277,11 +1332,10 @@ function updateSyncNote() {
   if (!goalOut.sync) return;
   goalOut.sync.textContent = syncState === 'synced'
     ? (IN_CLAUDE ? 'Je dagboek staat veilig in je Claude-account en is op al je apparaten hetzelfde. Alleen jij kunt het zien.'
-      : 'Je dagboek staat op dit apparaat en in je eigen online kopie. Met je toegangscode zie je het ook op andere apparaten.')
+      : 'Je dagboek staat op dit apparaat en bij je account. Log op een ander apparaat in en je ziet het daar ook. Alleen jij kunt het zien.')
     : syncState === 'error'
       ? 'Synchroniseren lukt nu niet. Je gegevens staan op dit apparaat en worden later bijgewerkt.'
-      : (!IN_CLAUDE && ON_WEB && !getCode() ? 'Je dagboek wordt op dit apparaat bewaard. Vul je toegangscode in om automatisch te berekenen en een online kopie te bewaren.'
-        : 'Je dagboek wordt op dit apparaat bewaard.');
+      : 'Je dagboek wordt op dit apparaat bewaard.';
 }
 
 async function wipeAll() {
@@ -1323,7 +1377,7 @@ async function askAI(task, prompt, o = {}) {
     return sample.json(prompt, opts);
   }
   if (!ON_WEB) throw { code: 'no_backend' };
-  if (!getCode()) throw { code: 'need_code' };
+  if (!session) throw { code: 'need_login' };
   const body = { task, prompt };
   if (o.photo) body.image = { media_type: o.photo.type || 'image/jpeg', data: await toBase64(o.photo) };
   let r;
@@ -1332,7 +1386,8 @@ async function askAI(task, prompt, o = {}) {
   if (!r.ok) {
     let j = {};
     try { j = await r.json(); } catch (e) {}
-    throw { code: j.error || (r.status === 401 ? 'need_code' : r.status === 404 || r.status === 405 ? 'no_backend' : 'upstream_error') };
+    if (r.status === 401 && j.error !== 'bad_login') expired();
+    throw { code: j.error || (r.status === 404 || r.status === 405 ? 'no_backend' : 'upstream_error') };
   }
   return (await r.json()).value;
 }
@@ -1428,7 +1483,7 @@ function micChange(state, reason) {
   if (state === 'transcribing') setStatus('Ik schrijf uit wat je zei…', 'busy');
   if (state !== 'idle') return;
   micPartial('');
-  if (reason === 'need_code') { if (sheetMode === 'input') openCode(() => openInput(draft.meal)); return; }
+  if (reason === 'need_login') { expired(); return; }
   if (reason === 'no_speech') { setStatus('Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.', 'err'); return; }
   if (reason === 'daily_limit' || reason === 'offline' || reason === 'not_configured') { setStatus(aiMessage({ code: reason }), 'err'); return; }
   if (reason === 'not_granted') { mic = null; paintMic(); paintComposer(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err'); return; }
@@ -1529,7 +1584,7 @@ async function toWav(blob) {
   finally { try { ctx.close(); } catch (e) {} }
 }
 async function transcribe(blob) {
-  if (!getCode()) throw { code: 'need_code' };
+  if (!session) throw { code: 'need_login' };
   const audio = await toWav(blob);
   let r;
   try { r = await fetch('/api/transcribe', { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ audio: await toBase64(audio) }) }); }
@@ -1537,7 +1592,8 @@ async function transcribe(blob) {
   if (!r.ok) {
     let j = {};
     try { j = await r.json(); } catch (e) {}
-    throw { code: j.error || (r.status === 401 ? 'need_code' : 'upstream_error') };
+    if (r.status === 401) expired();
+    throw { code: j.error || 'upstream_error' };
   }
   return String((await r.json()).text || '').trim();
 }
@@ -1568,7 +1624,7 @@ function makeRecorderMic() {
           micFinal((taEl ? taEl.value : draft.text) ? ' ' + text : text);
           micChange('idle', 'stopped');
         } catch (e) {
-          micChange('idle', ['need_code', 'daily_limit', 'offline', 'not_configured'].includes(e?.code) ? e.code : 'upstream_error');
+          micChange('idle', ['need_login', 'daily_limit', 'offline', 'not_configured'].includes(e?.code) ? e.code : 'upstream_error');
         }
       };
       mine.start();
@@ -1683,8 +1739,10 @@ function aiMessage(e) {
     case 'cancelled': return '';
     case 'offline': return 'Geen verbinding. Probeer het zo opnieuw of voer het handmatig in.';
     case 'no_backend': aiOff = true; return 'Automatisch berekenen is hier niet ingesteld. Voer het handmatig in.';
-    case 'not_configured': return 'De server van de app is nog niet klaar: de Claude-sleutel of toegangscode ontbreekt.';
-    case 'need_code': return 'Vul eerst je toegangscode in.';
+    case 'not_configured': return session?.user.role === 'owner'
+      ? 'Vul eerst je Claude-sleutel in: ga naar Doelen → Beheer en uitnodigen.'
+      : 'De beheerder heeft de Claude-sleutel nog niet ingesteld. Handmatig invoeren werkt wel.';
+    case 'need_login': return 'Je bent uitgelogd. Log opnieuw in.';
     case 'daily_limit': return 'De daglimiet voor automatisch berekenen is bereikt. Morgen kan het weer; handmatig invoeren werkt wel.';
     case 'image_rejected': return 'Deze foto kon niet worden gelezen. Kies een andere foto.';
     case 'images_unavailable': canPhoto = false; paintComposer(); paintPhotoBtn(); return 'Foto’s worden hier niet ondersteund. Vertel of typ wat je hebt gegeten.';
@@ -1748,7 +1806,7 @@ async function parseFood() {
   } catch (e) {
     if (sheetMode !== 'input') return;
     if (btn) btn.disabled = false;
-    if (e?.code === 'need_code') { openCode(() => openInput(draft.meal)); return; }
+    if (e?.code === 'need_login') { expired(); return; }
     const msg = aiMessage(e);
     setStatus(msg, msg ? 'err' : undefined);
   }
@@ -1912,7 +1970,7 @@ async function openIdeas() {
       again.hidden = false;
     } catch (e) {
       if (sheetMode !== 'ideas') return;
-      if (e?.code === 'need_code') { openCode(openIdeas); return; }
+      if (e?.code === 'need_login') { expired(); return; }
       const msg = aiMessage(e);
       setStatus(msg, 'err');
       again.hidden = aiOff;
@@ -1921,36 +1979,211 @@ async function openIdeas() {
   run();
 }
 
-/* ---- Toegangscode (alleen de zelfstandige app) ---- */
-function openCode(then) {
-  if (sheetMode === 'input' && taEl) draft.text = taEl.value;
-  sheetMode = 'code';
-  taEl = partialEl = micBtnEl = photoEl = photoBtnEl = fileEl = null;
-  const input = h('input', { class: 'input', id: 'code-input', type: 'password', autocomplete: 'current-password', value: getCode(), 'aria-label': 'Toegangscode' });
-  statusEl = h('div', { class: 'status muted', 'aria-live': 'polite' });
-  const save = async () => {
-    const v = input.value.trim();
-    if (!v) { setStatus('Vul je toegangscode in.', 'err'); return; }
-    setStatus('Controleren…', 'busy');
-    let r;
-    try { r = await fetch('/api/ping', { headers: { authorization: 'Bearer ' + v } }); }
-    catch (e) { setStatus('Geen verbinding met de server. Probeer het zo opnieuw.', 'err'); return; }
-    if (sheetMode !== 'code') return;
-    if (r.status === 401) { setStatus('Die code klopt niet.', 'err'); return; }
-    if (!r.ok) { setStatus(r.status === 503 ? 'De server van de app is nog niet ingesteld.' : 'De server is nu niet bereikbaar.', 'err'); return; }
-    setCode(v);
-    aiOff = false;
-    initRemote();
-    closeSheet();
-    toast('Toegangscode opgeslagen');
-    if (then) then(); else renderAll(false);
+/* ---- Account (alleen de zelfstandige app) ---- */
+let hasBackend = false;
+const AUTH_ERRORS = {
+  bad_login: 'E-mailadres of wachtwoord klopt niet.',
+  too_many: 'Te veel pogingen. Probeer het over een kwartier opnieuw.',
+  bad_invite: 'Deze uitnodigingscode klopt niet. Vraag om een nieuwe link.',
+  email_taken: 'Er is al een account met dit e-mailadres. Log in.',
+  bad_email: 'Vul een geldig e-mailadres in.',
+  bad_name: 'Vul je naam in.',
+  bad_password: 'Kies een wachtwoord van minstens 8 tekens.',
+  bad_key: 'Claude accepteert deze sleutel niet. Controleer of je de hele sleutel hebt geplakt.',
+  owner_stays: 'De beheerder kan niet worden verwijderd.',
+  forbidden: 'Dit kan alleen de beheerder.',
+  offline: 'Geen verbinding. Probeer het zo opnieuw.',
+};
+const authMessage = e => AUTH_ERRORS[e?.code] || 'Dat lukte niet. Probeer het opnieuw.';
+const inviteLink = code => location.origin + '/?uitnodiging=' + encodeURIComponent(code);
+
+function showAuth(setup) {
+  const invite = (new URLSearchParams(location.search).get('uitnodiging') || '').trim();
+  const box = $('#auth');
+  const field = (label, input) => h('div', { class: 'field' }, h('label', { for: input.id, text: label }), input);
+  const draw = mode => {
+    const first = !setup;
+    const register = mode === 'register';
+    const name = h('input', { class: 'input', id: 'auth-name', type: 'text', autocomplete: 'name', maxlength: '40', required: true });
+    const email = h('input', { class: 'input', id: 'auth-email', type: 'email', autocomplete: register ? 'email' : 'username', inputmode: 'email', autocapitalize: 'none', required: true });
+    const pass = h('input', { class: 'input', id: 'auth-pass', type: 'password', autocomplete: register ? 'new-password' : 'current-password', minlength: register ? '8' : null, required: true });
+    const code = h('input', { class: 'input', id: 'auth-invite', type: 'text', autocomplete: 'off', autocapitalize: 'none', value: invite, required: true });
+    const status = h('div', { class: 'status muted', 'aria-live': 'polite' });
+    const btn = h('button', { type: 'submit', class: 'btn' }, register ? 'Account maken' : 'Inloggen');
+    const form = h('form', { novalidate: true },
+      h('h1', { text: register ? (first ? 'Maak je account' : 'Account maken') : 'Inloggen' }),
+      register && first ? h('p', { class: 'note', text: 'Jij bent de eerste. Je wordt beheerder: daarna vul je je Claude-sleutel in en kun je anderen uitnodigen.' }) : null,
+      register ? field('Naam', name) : null,
+      field('E-mailadres', email),
+      field(register ? 'Wachtwoord (minstens 8 tekens)' : 'Wachtwoord', pass),
+      register && !first ? field('Uitnodigingscode', code) : null,
+      status, btn,
+      first ? null : h('p', { class: 'auth-switch' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => draw(register ? 'login' : 'register') }, register ? 'Ik heb al een account' : 'Ik heb een uitnodiging')));
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const body = { email: email.value.trim(), password: pass.value };
+      if (register) { body.name = name.value.trim(); if (!first) body.invite = code.value.trim(); }
+      const local = register && !body.name ? 'bad_name' : !/^\S+@\S+\.\S+$/.test(body.email) ? 'bad_email' : register && body.password.length < 8 ? 'bad_password' : !body.password ? 'bad_login' : '';
+      const say = (text, cls) => { status.className = 'status ' + cls; status.textContent = text; };
+      if (local) { say(AUTH_ERRORS[local], 'err'); return; }
+      btn.disabled = true; say('Even geduld…', 'muted');
+      try {
+        const out = await api('POST', register ? '/register' : '/login', body);
+        setSession({ token: out.token, user: out.user });
+        location.replace(location.pathname);
+      } catch (e) { btn.disabled = false; say(authMessage(e), 'err'); }
+    });
+    box.replaceChildren(
+      h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Je eetdagboek: vertel, typ of fotografeer wat je eet.' })),
+      form);
+    (register ? name : email).focus();
   };
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
-  sheetShell('Toegangscode',
-    h('p', { class: 'muted', text: 'Met je toegangscode kan dit apparaat automatisch berekenen en je dagboek online bewaren. Je hebt de code zelf ingesteld toen je de app online zette.' }),
-    input, statusEl,
-    h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn', onclick: save }, 'Opslaan')));
-  input.focus();
+  draw(!setup || invite ? 'register' : 'login');
+}
+
+async function signOut() {
+  try { if (dirty.size) await flush(); } catch (e) {}
+  try { await api('POST', '/logout'); } catch (e) {}
+  if (!dirty.size) { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
+  setSession(null);
+  location.reload();
+}
+
+function accountSheet(title, ...body) {
+  sheetMode = 'account';
+  taEl = partialEl = micBtnEl = photoEl = photoBtnEl = fileEl = null;
+  statusEl = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  sheetShell(title, ...body);
+}
+
+function openPassword() {
+  const old = h('input', { class: 'input', id: 'pw-old', type: 'password', autocomplete: 'current-password' });
+  const next = h('input', { class: 'input', id: 'pw-new', type: 'password', autocomplete: 'new-password' });
+  const save = async () => {
+    if (next.value.length < 8) { setStatus(AUTH_ERRORS.bad_password, 'err'); return; }
+    setStatus('Opslaan…', 'busy');
+    try { await api('POST', '/password', { old: old.value, new: next.value }); closeSheet(); toast('Wachtwoord gewijzigd'); }
+    catch (e) { setStatus(e?.code === 'bad_login' ? 'Je huidige wachtwoord klopt niet.' : authMessage(e), 'err'); }
+  };
+  accountSheet('Wachtwoord wijzigen',
+    h('div', { class: 'field' }, h('label', { for: 'pw-old', text: 'Huidig wachtwoord' }), old),
+    h('div', { class: 'field' }, h('label', { for: 'pw-new', text: 'Nieuw wachtwoord (minstens 8 tekens)' }), next));
+  sheet.querySelector('.sheet-body').append(statusEl, h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn', onclick: save }, 'Opslaan')),
+    h('p', { class: 'small muted', text: 'Op je andere apparaten word je uitgelogd.' }));
+  old.focus();
+}
+
+function openDeleteAccount() {
+  const pass = h('input', { class: 'input', id: 'del-pass', type: 'password', autocomplete: 'current-password' });
+  const go = async () => {
+    setStatus('Verwijderen…', 'busy');
+    try {
+      await api('DELETE', '/account', { password: pass.value });
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      setSession(null); location.reload();
+    } catch (e) { setStatus(e?.code === 'bad_login' ? 'Je wachtwoord klopt niet.' : authMessage(e), 'err'); }
+  };
+  accountSheet('Account verwijderen',
+    h('p', { class: 'note warn', text: 'Je account en je hele dagboek worden definitief gewist. Dit kan niet ongedaan worden gemaakt.' }),
+    h('div', { class: 'field' }, h('label', { for: 'del-pass', text: 'Je wachtwoord ter bevestiging' }), pass));
+  sheet.querySelector('.sheet-body').append(statusEl, h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn danger', onclick: go }, 'Definitief verwijderen')));
+  pass.focus();
+}
+
+async function openAdmin() {
+  accountSheet('Beheer', h('p', { class: 'muted', text: 'Laden…' }));
+  let data;
+  try { data = await api('GET', '/admin'); }
+  catch (e) { if (sheetMode === 'account') sheet.querySelector('.sheet-body').replaceChildren(h('p', { class: 'status err', text: authMessage(e) })); return; }
+  if (sheetMode !== 'account') return;
+  const body = sheet.querySelector('.sheet-body');
+
+  /* Claude-sleutel */
+  const keyState = h('p', { class: 'small' });
+  const paintKey = () => {
+    keyState.className = 'small ' + (data.keyHint ? 'muted' : 'status err');
+    keyState.textContent = data.keyHint ? 'Ingesteld: ' + data.keyHint : 'Nog niet ingesteld. Zonder sleutel kan niemand automatisch berekenen.';
+  };
+  paintKey();
+  const keyInput = h('input', { class: 'input', id: 'admin-key', type: 'password', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Claude API-sleutel' });
+  const keyMsg = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const saveKey = async () => {
+    const key = keyInput.value.trim();
+    if (!key) return;
+    keyMsg.className = 'status muted'; keyMsg.textContent = 'Controleren bij Claude…';
+    try {
+      const out = await api('POST', '/admin/key', { key });
+      data.keyHint = out.keyHint; keyInput.value = ''; paintKey(); aiOff = false;
+      keyMsg.textContent = 'Opgeslagen. Iedereen kan nu automatisch berekenen.';
+    } catch (e) { keyMsg.className = 'status err'; keyMsg.textContent = authMessage(e); }
+  };
+
+  /* Uitnodigen */
+  const linkBox = h('div', { class: 'copybox' });
+  const inviteMsg = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const paintInvite = () => { linkBox.textContent = inviteLink(data.invite); };
+  paintInvite();
+  const share = async () => {
+    const url = inviteLink(data.invite);
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Eton', text: 'Doe mee met Eton, mijn eetdagboek-app:', url }); return; }
+      await navigator.clipboard.writeText(url);
+      inviteMsg.textContent = 'Link gekopieerd.';
+    } catch (e) { if (e?.name !== 'AbortError') inviteMsg.textContent = 'Kopiëren lukte niet. Selecteer de link hierboven.'; }
+  };
+  const renew = armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Nieuwe link maken'), 'Oude link vervalt. Zeker?', async () => {
+    try { data.invite = (await api('POST', '/admin/invite')).invite; paintInvite(); inviteMsg.textContent = 'Nieuwe link gemaakt. De oude werkt niet meer.'; }
+    catch (e) { inviteMsg.textContent = authMessage(e); }
+  });
+
+  /* Leden */
+  const list = h('div', {});
+  const paintMembers = () => {
+    list.replaceChildren(...data.members.map(m => {
+      const msg = h('div', { class: 'small', style: 'flex-basis:100%' });
+      const row = h('div', { class: 'member' },
+        h('div', { class: 'who' }, h('b', { text: m.name + (m.role === 'owner' ? ' (beheerder)' : '') }), h('span', { class: 'small muted', text: m.email })));
+      if (m.role !== 'owner') {
+        row.append(
+          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Nieuw wachtwoord'), 'Zeker weten?', async () => {
+            try { const out = await api('POST', '/admin/members/' + m.id + '/password'); msg.replaceChildren('Tijdelijk wachtwoord voor ' + m.name + ': ', h('b', { class: 'copybox', style: 'display:inline-block;margin-top:6px', text: out.password })); }
+            catch (e) { msg.textContent = authMessage(e); }
+          }),
+          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Verwijderen'), 'Dagboek ook weg. Zeker?', async () => {
+            try { await api('DELETE', '/admin/members/' + m.id); data.members = data.members.filter(x => x.id !== m.id); paintMembers(); }
+            catch (e) { msg.textContent = authMessage(e); }
+          }),
+          msg);
+      }
+      return row;
+    }));
+  };
+  paintMembers();
+
+  body.replaceChildren(
+    h('section', { class: 'stackf' },
+      h('h3', { text: 'Claude-sleutel' }), keyState,
+      h('p', { class: 'small muted', text: 'Met deze sleutel rekent Claude voor iedereen in de app; de kosten zijn voor jou. Maak een sleutel op platform.claude.com onder “API keys” en plak hem hier. De sleutel wordt op de server bewaard en is daarna niet meer uit te lezen.' }),
+      keyInput, keyMsg,
+      h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: saveKey }, data.keyHint ? 'Sleutel vervangen' : 'Sleutel opslaan'))),
+    h('section', { class: 'stackf' },
+      h('h3', { text: 'Uitnodigen' }),
+      h('p', { class: 'small muted', text: 'Stuur deze link naar wie mee mag doen. Via de link maakt iemand een eigen account met een eigen dagboek.' }),
+      linkBox, inviteMsg,
+      h('div', { class: 'chips' }, h('button', { type: 'button', class: 'btn sm', onclick: share }, navigator.share ? 'Link delen' : 'Link kopiëren'), renew)),
+    h('section', { class: 'stackf' },
+      h('h3', { text: 'Leden (' + data.members.length + ')' }), list,
+      h('p', { class: 'small muted', text: 'Ieder lid kan per dag een beperkt aantal berekeningen doen. Je ziet elkaars dagboek niet.' })));
+}
+// Knop die een tweede tik vraagt voordat hij iets onomkeerbaars doet.
+function armed(btn, question, action) {
+  const label = btn.textContent; let on = false, timer = 0;
+  btn.addEventListener('click', () => {
+    if (!on) { on = true; btn.textContent = question; btn.className = 'btn sm danger'; timer = setTimeout(() => { on = false; btn.textContent = label; btn.className = 'btn sm plain'; }, 4000); return; }
+    clearTimeout(timer); on = false; btn.textContent = label; btn.className = 'btn sm plain';
+    action();
+  });
+  return btn;
 }
 
 /* ---- Melding ---- */
@@ -1967,7 +2200,29 @@ function toast(text, actionLabel, action) {
 /* =====================================================================
    Start
    ===================================================================== */
+// De eigen app begint met inloggen, tenzij er geen server achter zit (dan werkt alles lokaal).
 function start(saved) {
+  if (IN_CLAUDE || !ON_WEB) { startApp(saved); return; }
+  installApp();
+  if (session) {
+    hasBackend = true;
+    startApp(saved);
+    api('GET', '/me').then(me => {
+      const changed = JSON.stringify(me.user) !== JSON.stringify(session.user);
+      setSession({ token: session.token, user: me.user });
+      if (changed && view === 'doelen') renderAll(false);
+      if (me.user.role === 'owner' && !me.ai && !sheetMode) openAdmin();
+    }).catch(() => {});
+    return;
+  }
+  const box = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Eton' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…'));
+  $('#app').append(box);
+  fetch('/api/status').then(r => r.ok ? r.json() : null).catch(() => null).then(st => {
+    if (st && st.ok) { hasBackend = true; showAuth(!!st.setup); }
+    else { box.remove(); startApp(saved); }
+  });
+}
+function startApp(saved) {
   loadLocal();
   if (saved && typeof saved.draft === 'string') draft.text = saved.draft;
   if (saved && isDateKey(saved.date)) { pickedDate = saved.date; followToday = saved.date === todayKey(); }
@@ -1994,7 +2249,6 @@ function start(saved) {
   initMic();
   initAI();
   initRemote();
-  if (!IN_CLAUDE && ON_WEB) installApp();
 }
 
 // Buiten Claude: maak de pagina installeerbaar en bruikbaar zonder verbinding.

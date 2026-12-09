@@ -1,12 +1,14 @@
 // De server achter de zelfstandige Eton-app.
 //
-// - /api/ai      laat Claude tekst en foto's omzetten in producten met voedingswaarden
+// - /api/register, /api/login   accounts: iedereen heeft een eigen dagboek
+// - /api/ai          laat Claude tekst en foto's omzetten in producten met voedingswaarden
 // - /api/transcribe  schrijft een ingesproken opname uit (Whisper via Workers AI)
-// - /api/store   bewaart het dagboek, zodat het op elk apparaat hetzelfde is
+// - /api/store       bewaart het dagboek van de ingelogde gebruiker
+// - /api/admin       voor de beheerder: Claude-sleutel, uitnodigingslink en leden
 // - al het andere komt uit de map public (de app zelf)
 //
-// Elke /api-aanroep vraagt de toegangscode (APP_CODE). Zonder die code kan niemand
-// het dagboek lezen of op jouw kosten Claude aanroepen.
+// Het eerste account wordt de beheerder. Daarna kan alleen iemand met de uitnodigingscode
+// een account maken, zodat vreemden niet op kosten van de beheerder Claude kunnen aanroepen.
 
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
@@ -65,23 +67,253 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
 
-async function sameSecret(a, b) {
-  const enc = new TextEncoder();
-  const [ha, hb] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(a)),
-    crypto.subtle.digest('SHA-256', enc.encode(b)),
-  ]);
-  return crypto.subtle.timingSafeEqual(ha, hb);
+const enc = new TextEncoder();
+const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const randomId = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async text => b64u(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+const sameBytes = (a, b) => a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
+
+const PBKDF2_ROUNDS = 100_000;
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ROUNDS }, key, 256));
+}
+// Leesbaar tijdelijk wachtwoord of uitnodigingscode, zonder tekens die op elkaar lijken.
+function readableCode(groups) {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(groups * 4));
+  const chars = [...bytes].map(b => alphabet[b % alphabet.length]);
+  return Array.from({ length: groups }, (_, i) => chars.slice(i * 4, i * 4 + 4).join('')).join('-');
 }
 
-async function authorized(request, env) {
-  const header = request.headers.get('authorization') || '';
-  const given = header.startsWith('Bearer ') ? header.slice(7) : '';
-  return given.length > 0 && (await sameSecret(given, env.APP_CODE));
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const cleanEmail = v => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+const validEmail = v => v.length <= 200 && EMAIL_RE.test(v);
+const validPassword = v => typeof v === 'string' && v.length >= 8 && v.length <= 200;
+const MAX_FAILS = 8;                // mislukte inlogpogingen voordat we even pauzeren
+const LOCK_MS = 15 * 60 * 1000;
+
+/* ------------------------------------------------------------------ */
+/* Accounts: gebruikers, sessies, uitnodiging en de Claude-sleutel     */
+/* ------------------------------------------------------------------ */
+
+export class Accounts extends DurableObject {
+  get db() { return this.ctx.storage; }
+  pub(user) { return { id: user.id, name: user.name, email: user.email, role: user.role }; }
+
+  async newSession(uid) {
+    const token = randomId(32);
+    await this.db.put('session:' + (await sha256(token)), { uid, t: Date.now() });
+    return token;
+  }
+  async dropSessions(uid, keep) {
+    const all = await this.db.list({ prefix: 'session:' });
+    const gone = [...all].filter(([key, s]) => s.uid === uid && key !== keep).map(([key]) => key);
+    for (let i = 0; i < gone.length; i += 100) await this.db.delete(gone.slice(i, i + 100));
+  }
+  async owner(uid) {
+    const user = await this.db.get('user:' + uid);
+    return user && user.role === 'owner' ? user : null;
+  }
+
+  async status() {
+    return { setup: !!(await this.db.get('owner')) };
+  }
+
+  async register({ email, name, password, invite }) {
+    const config = (await this.db.get('config')) || null;
+    if ((await this.db.get('owner')) && !(config && typeof invite === 'string' && invite.trim().toLowerCase() === config.invite)) return { error: 'bad_invite' };
+    if (await this.db.get('email:' + email)) return { error: 'email_taken' };
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await hashPassword(password, salt);
+
+    // Vanaf hier alleen opslag: niemand kan er tussendoor komen.
+    const hasOwner = !!(await this.db.get('owner'));
+    if (hasOwner && !config) return { error: 'bad_invite' };
+    if (await this.db.get('email:' + email)) return { error: 'email_taken' };
+    const user = { id: randomId(9), email, name, salt, hash, role: hasOwner ? 'member' : 'owner', created: Date.now() };
+    const writes = { ['user:' + user.id]: user, ['email:' + email]: user.id };
+    if (!hasOwner) { writes.owner = user.id; writes.config = { invite: readableCode(3) }; }
+    await this.db.put(writes);
+    return { token: await this.newSession(user.id), user: this.pub(user) };
+  }
+
+  async login({ email, password }) {
+    const failKey = 'fail:' + email;
+    const fails = await this.db.get(failKey);
+    if (fails && fails.n >= MAX_FAILS && Date.now() - fails.t < LOCK_MS) return { error: 'too_many' };
+    const uid = await this.db.get('email:' + email);
+    const user = uid ? await this.db.get('user:' + uid) : null;
+    const hash = await hashPassword(password, user ? user.salt : new Uint8Array(16));
+    if (!user || !sameBytes(hash, user.hash)) {
+      const again = await this.db.get(failKey);
+      const fresh = again && Date.now() - again.t < LOCK_MS;
+      await this.db.put(failKey, { n: fresh ? again.n + 1 : 1, t: fresh ? again.t : Date.now() });
+      return { error: 'bad_login' };
+    }
+    await this.db.delete(failKey);
+    return { token: await this.newSession(user.id), user: this.pub(user) };
+  }
+
+  async auth(tokenHash) {
+    const session = await this.db.get('session:' + tokenHash);
+    const user = session ? await this.db.get('user:' + session.uid) : null;
+    if (!user) return null;
+    const config = await this.db.get('config');
+    return { ...this.pub(user), ai: !!(config && config.apiKey) };
+  }
+  async logout(tokenHash) { await this.db.delete('session:' + tokenHash); }
+
+  async changePassword(uid, tokenHash, oldPassword, newPassword) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    if (!sameBytes(await hashPassword(oldPassword, user.salt), user.hash)) return { error: 'bad_login' };
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await hashPassword(newPassword, salt);
+    await this.db.put('user:' + uid, { ...user, salt, hash });
+    await this.dropSessions(uid, 'session:' + tokenHash);      // andere apparaten loggen uit
+    return { ok: true };
+  }
+
+  async removeUser(user) {
+    await this.dropSessions(user.id);
+    await this.db.delete(['user:' + user.id, 'email:' + user.email, 'fail:' + user.email]);
+  }
+  async deleteAccount(uid, password) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    if (user.role === 'owner') return { error: 'owner_stays' };
+    if (!sameBytes(await hashPassword(password, user.salt), user.hash)) return { error: 'bad_login' };
+    await this.removeUser(user);
+    return { ok: true };
+  }
+
+  // Telt de berekeningen per persoon en in totaal, en geeft de Claude-sleutel mee.
+  async spend(uid, day, userLimit, totalLimit) {
+    const mine = 'n:' + day + ':' + uid, all = 'n:' + day + ':all';
+    const counts = await this.db.get([mine, all]);
+    const total = counts.get(all);
+    if (total === undefined) {                                   // nieuwe dag: oude tellers opruimen
+      const old = [...(await this.db.list({ prefix: 'n:' })).keys()].filter(k => !k.startsWith('n:' + day + ':'));
+      for (let i = 0; i < old.length; i += 100) await this.db.delete(old.slice(i, i + 100));
+    }
+    if ((counts.get(mine) || 0) >= userLimit || (total || 0) >= totalLimit) return { error: 'daily_limit' };
+    await this.db.put({ [mine]: (counts.get(mine) || 0) + 1, [all]: (total || 0) + 1 });
+    const config = await this.db.get('config');
+    return { ok: true, key: (config && config.apiKey) || '' };
+  }
+
+  /* Beheer */
+  async admin(uid) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const config = (await this.db.get('config')) || {};
+    const users = [...(await this.db.list({ prefix: 'user:' })).values()];
+    users.sort((a, b) => a.created - b.created);
+    return {
+      invite: config.invite || '',
+      keyHint: config.apiKey ? '…' + config.apiKey.slice(-4) : '',
+      members: users.map(u => ({ ...this.pub(u), created: u.created })),
+    };
+  }
+  async setKey(uid, key) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const config = (await this.db.get('config')) || {};
+    await this.db.put('config', { ...config, apiKey: key });
+    return { ok: true, keyHint: key ? '…' + key.slice(-4) : '' };
+  }
+  async newInvite(uid) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const config = (await this.db.get('config')) || {};
+    const invite = readableCode(3);
+    await this.db.put('config', { ...config, invite });
+    return { invite };
+  }
+  async removeMember(uid, targetId) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const target = await this.db.get('user:' + targetId);
+    if (!target) return { error: 'not_found' };
+    if (target.role === 'owner') return { error: 'owner_stays' };
+    await this.removeUser(target);
+    return { ok: true };
+  }
+  async resetPassword(uid, targetId) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const target = await this.db.get('user:' + targetId);
+    if (!target || target.role === 'owner') return { error: 'not_found' };
+    const password = readableCode(3);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await hashPassword(password, salt);
+    await this.db.put('user:' + targetId, { ...target, salt, hash });
+    await this.dropSessions(targetId);
+    await this.db.delete('fail:' + target.email);
+    return { password };
+  }
+}
+
+const accounts = env => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
+
+async function readJson(request) {
+  try { const body = await request.json(); return body && typeof body === 'object' ? body : {}; } catch { return null; }
+}
+const reply = (out, failStatus = 400) => json(out, out && out.error ? failStatus : 200);
+
+async function handleRegister(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const email = cleanEmail(body.email);
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 40) : '';
+  if (!validEmail(email)) return json({ error: 'bad_email' }, 400);
+  if (!name) return json({ error: 'bad_name' }, 400);
+  if (!validPassword(body.password)) return json({ error: 'bad_password' }, 400);
+  const out = await accounts(env).register({ email, name, password: body.password, invite: body.invite });
+  return reply(out, out.error === 'bad_invite' ? 403 : 409);
+}
+
+async function handleLogin(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ error: 'bad_json' }, 400);
+  const email = cleanEmail(body.email);
+  if (!validEmail(email) || typeof body.password !== 'string' || !body.password || body.password.length > 200) return json({ error: 'bad_login' }, 401);
+  const out = await accounts(env).login({ email, password: body.password });
+  return reply(out, out.error === 'too_many' ? 429 : 401);
+}
+
+async function handleAdmin(request, env, url, user) {
+  if (user.role !== 'owner') return json({ error: 'forbidden' }, 403);
+  const path = url.pathname.slice('/api/admin'.length);
+  const dir = accounts(env);
+  if (path === '' && request.method === 'GET') {
+    const out = await dir.admin(user.id);
+    if (env.ANTHROPIC_API_KEY) out.keyHint = 'ingesteld bij Cloudflare';
+    return reply(out, 403);
+  }
+  if (path === '/key' && request.method === 'POST') {
+    const body = await readJson(request);
+    const key = typeof body?.key === 'string' ? body.key.trim() : '';
+    if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(key)) return json({ error: 'bad_key' }, 400);
+    try {
+      // Eén gratis aanroep om te zien of Claude de sleutel accepteert.
+      await new Anthropic({ apiKey: key, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 1, timeout: 20_000 }).models.list({ limit: 1 });
+    } catch (error) {
+      if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return json({ error: 'bad_key' }, 400);
+      console.error('Sleutel kon niet worden gecontroleerd:', error?.message || error);
+    }
+    return reply(await dir.setKey(user.id, key), 403);
+  }
+  if (path === '/invite' && request.method === 'POST') return reply(await dir.newInvite(user.id), 403);
+  const member = path.match(/^\/members\/([A-Za-z0-9_-]{6,40})(\/password)?$/);
+  if (member && !member[2] && request.method === 'DELETE') {
+    const out = await dir.removeMember(user.id, member[1]);
+    if (out.ok) await diary(env, member[1]).wipe();
+    return reply(out, 400);
+  }
+  if (member && member[2] && request.method === 'POST') return reply(await dir.resetPassword(user.id, member[1]), 400);
+  return json({ error: 'not_found' }, 404);
 }
 
 /* ------------------------------------------------------------------ */
-/* Opslag: één Durable Object met het hele dagboek                     */
+/* Opslag: per gebruiker één Durable Object met het hele dagboek       */
 /* ------------------------------------------------------------------ */
 
 export class Store extends DurableObject {
@@ -98,48 +330,50 @@ export class Store extends DurableObject {
     const found = await this.ctx.storage.list({ prefix: 'day-', start: 'day-' + since });
     return [...found.values()];
   }
-  // Telt de Claude-aanroepen per dag en zegt of er nog ruimte is.
-  async countAi(day, limit) {
-    const key = 'ai-' + day;
-    const used = (await this.ctx.storage.get(key)) || 0;
-    if (used >= limit) return false;
-    await this.ctx.storage.put(key, used + 1);
-    return true;
+  async wipe() {
+    await this.ctx.storage.deleteAll();
   }
 }
 
-const store = env => env.STORE.get(env.STORE.idFromName('dagboek'));
+const diary = (env, uid) => env.STORE.get(env.STORE.idFromName('u:' + uid));
 
-async function handleStore(request, env, url) {
+async function handleStore(request, env, url, user) {
+  const mine = diary(env, user.id);
   const key = decodeURIComponent(url.pathname.slice('/api/store'.length).replace(/^\//, ''));
   if (!key) {
     if (request.method !== 'GET') return json({ error: 'method' }, 405);
     const since = url.searchParams.get('since') || '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ error: 'bad_since' }, 400);
-    return json({ docs: await store(env).daysSince(since) });
+    return json({ docs: await mine.daysSince(since) });
   }
   if (!KEY_RE.test(key)) return json({ error: 'bad_key' }, 400);
-  if (request.method === 'GET') return json({ doc: await store(env).read(key) });
-  if (request.method === 'DELETE') { await store(env).remove(key); return json({ ok: true }); }
+  if (request.method === 'GET') return json({ doc: await mine.read(key) });
+  if (request.method === 'DELETE') { await mine.remove(key); return json({ ok: true }); }
   if (request.method === 'PUT') {
     const raw = await request.text();
     if (raw.length > MAX_DOC) return json({ error: 'too_large' }, 413);
     let doc;
     try { doc = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return json({ error: 'bad_json' }, 400);
-    await store(env).write(key, doc);
+    await mine.write(key, doc);
     return json({ ok: true });
   }
   return json({ error: 'method' }, 405);
+}
+
+// Eén berekening afboeken: per persoon en in totaal is er een daglimiet.
+async function spend(env, user) {
+  const day = new Date().toISOString().slice(0, 10);
+  return accounts(env).spend(user.id, day, parseInt(env.USER_DAILY_LIMIT, 10) || 100, parseInt(env.DAILY_AI_LIMIT, 10) || 300);
 }
 
 /* ------------------------------------------------------------------ */
 /* Claude                                                              */
 /* ------------------------------------------------------------------ */
 
-async function handleAi(request, env) {
+async function handleAi(request, env, user) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_configured' }, 503);
+  if (!env.ANTHROPIC_API_KEY && !user.ai) return json({ error: 'not_configured' }, 503);
 
   let body;
   try { body = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
@@ -152,9 +386,10 @@ async function handleAi(request, env) {
     if (!ok) return json({ error: 'image_rejected' }, 400);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const limit = parseInt(env.DAILY_AI_LIMIT, 10) || 300;
-  if (!(await store(env).countAi(today, limit))) return json({ error: 'daily_limit' }, 429);
+  const spent = await spend(env, user);
+  if (spent.error) return json({ error: spent.error }, 429);
+  const apiKey = env.ANTHROPIC_API_KEY || spent.key;
+  if (!apiKey) return json({ error: 'not_configured' }, 503);
 
   const content = [];
   if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.media_type, data: image.data } });
@@ -169,7 +404,7 @@ async function handleAi(request, env) {
     messages: [{ role: 'user', content }],
   };
   const client = new Anthropic({
-    apiKey: env.ANTHROPIC_API_KEY,
+    apiKey,
     baseURL: env.ANTHROPIC_BASE_URL || undefined,
     maxRetries: 1,
     timeout: 90_000,
@@ -208,7 +443,7 @@ async function handleAi(request, env) {
 /* Spraak: een opname uitschrijven                                     */
 /* ------------------------------------------------------------------ */
 
-async function handleTranscribe(request, env) {
+async function handleTranscribe(request, env, user) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   if (!env.AI) return json({ error: 'not_configured' }, 503);
 
@@ -217,9 +452,8 @@ async function handleTranscribe(request, env) {
   const audio = body?.audio;
   if (typeof audio !== 'string' || !audio.length || audio.length > MAX_AUDIO) return json({ error: 'bad_audio' }, 400);
 
-  const today = new Date().toISOString().slice(0, 10);
-  const limit = parseInt(env.DAILY_AI_LIMIT, 10) || 300;
-  if (!(await store(env).countAi(today, limit))) return json({ error: 'daily_limit' }, 429);
+  const spent = await spend(env, user);
+  if (spent.error) return json({ error: spent.error }, 429);
 
   try {
     const out = await env.AI.run(SPEECH_MODEL, {
@@ -242,14 +476,45 @@ async function handleTranscribe(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return new Response('Niet gevonden', { status: 404 });
-    if (!env.APP_CODE) return json({ error: 'not_configured' }, 503);
-    if (!(await authorized(request, env))) return json({ error: 'need_code' }, 401);
+    const path = url.pathname;
+    if (!path.startsWith('/api/')) return new Response('Niet gevonden', { status: 404 });
+    const method = request.method;
 
-    if (url.pathname === '/api/ping') return json({ ok: true, ai: !!env.ANTHROPIC_API_KEY, speech: !!env.AI });
-    if (url.pathname === '/api/ai') return handleAi(request, env);
-    if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
-    if (url.pathname === '/api/store' || url.pathname.startsWith('/api/store/')) return handleStore(request, env, url);
+    // Zonder inloggen bereikbaar
+    if (path === '/api/status' && method === 'GET') return json({ ok: true, ...(await accounts(env).status()) });
+    if (path === '/api/register' && method === 'POST') return handleRegister(request, env);
+    if (path === '/api/login' && method === 'POST') return handleLogin(request, env);
+
+    // Al het andere vraagt een geldige sessie
+    const header = request.headers.get('authorization') || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (!token || token.length > 100) return json({ error: 'need_login' }, 401);
+    const tokenHash = await sha256(token);
+    const user = await accounts(env).auth(tokenHash);
+    if (!user) return json({ error: 'need_login' }, 401);
+
+    if (path === '/api/me' && method === 'GET') {
+      const { ai, ...who } = user;
+      return json({ user: who, ai: ai || !!env.ANTHROPIC_API_KEY, speech: !!env.AI });
+    }
+    if (path === '/api/logout' && method === 'POST') { await accounts(env).logout(tokenHash); return json({ ok: true }); }
+    if (path === '/api/password' && method === 'POST') {
+      const body = await readJson(request);
+      if (!body || typeof body.old !== 'string' || body.old.length > 200) return json({ error: 'bad_login' }, 400);
+      if (!validPassword(body.new)) return json({ error: 'bad_password' }, 400);
+      return reply(await accounts(env).changePassword(user.id, tokenHash, body.old, body.new), 400);
+    }
+    if (path === '/api/account' && method === 'DELETE') {
+      const body = await readJson(request);
+      if (!body || typeof body.password !== 'string' || body.password.length > 200) return json({ error: 'bad_login' }, 400);
+      const out = await accounts(env).deleteAccount(user.id, body.password);
+      if (out.ok) await diary(env, user.id).wipe();
+      return reply(out, 400);
+    }
+    if (path === '/api/admin' || path.startsWith('/api/admin/')) return handleAdmin(request, env, url, user);
+    if (path === '/api/ai') return handleAi(request, env, user);
+    if (path === '/api/transcribe') return handleTranscribe(request, env, user);
+    if (path === '/api/store' || path.startsWith('/api/store/')) return handleStore(request, env, url, user);
     return json({ error: 'not_found' }, 404);
   },
 };

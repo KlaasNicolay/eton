@@ -32,22 +32,35 @@ Daar gebruikt het de voorzieningen van Claude:
 
 ### 2. Als eigen app op je telefoon
 
-Een installeerbare web-app met een klein eigen servertje op Cloudflare Workers:
+Een installeerbare web-app met een klein eigen servertje op Cloudflare Workers. Iedereen
+logt in met een eigen account en heeft een eigen dagboek.
 
 | Onderdeel | Bestand | Wat het doet |
 |-----------|---------|--------------|
 | App | `public/` | de pagina, het app-icoon, `manifest.webmanifest` en `sw.js` (opent ook zonder internet) |
-| Server | `src/worker.js` | vraagt Claude om de schatting, schrijft ingesproken opnames uit en bewaart je dagboek |
+| Server | `src/worker.js` | accounts, de vraag aan Claude, uitschrijven van opnames en de opslag |
+| Accounts | Durable Object `Accounts` | gebruikers, sessies, de uitnodigingscode en de Claude-sleutel |
+| Dagboek | Durable Object `Store` | per gebruiker één eigen dagboek |
 | Spraak | Workers AI (Whisper) | zet wat je inspreekt om in tekst; draait bij Cloudflare, zonder extra sleutel |
-| Opslag | Durable Object `Store` | één privé dagboek, gedeeld door al je apparaten |
-| Instellingen | `wrangler.jsonc` | naam, opslag en de twee variabelen hieronder |
+| Instellingen | `wrangler.jsonc` | naam, opslag en de variabelen hieronder |
 
-Alles onder `/api/` vraagt om je toegangscode. Zonder code kan niemand je dagboek lezen
-of op jouw kosten laten rekenen.
+#### Accounts
+
+- Het **eerste account** dat wordt aangemaakt is de beheerder. Doe dat dus meteen na het
+  online zetten.
+- De beheerder vult in de app de **Claude API-sleutel** in (Doelen → Beheer en
+  uitnodigen). Die geldt voor iedereen; de kosten zijn voor de beheerder.
+- Anderen maken alleen een account via de **uitnodigingslink** van de beheerder. Een
+  nieuwe link maken maakt de oude ongeldig.
+- De beheerder kan een lid een tijdelijk wachtwoord geven of verwijderen. Er worden geen
+  e-mails verstuurd; het e-mailadres is alleen de inlognaam.
+- Wachtwoorden worden alleen als PBKDF2-hash bewaard. Niemand ziet het dagboek van een ander.
 
 #### Online zetten
 
-Je hebt een (gratis) Cloudflare-account en een Claude API-sleutel nodig.
+Koppel deze repository in het Cloudflare-dashboard aan een Worker (Settings → Builds) en
+kies de branch die gepubliceerd moet worden. Elke push naar die branch gaat vanzelf live.
+Met de terminal kan het ook:
 
 ```bash
 npm install
@@ -57,33 +70,19 @@ npm install
 npx wrangler deploy
 ```
 
-```bash
-npx wrangler secret put ANTHROPIC_API_KEY
-```
-
-```bash
-npx wrangler secret put APP_CODE
-```
-
-`APP_CODE` is de toegangscode die je zelf verzint; kies iets langs. Open daarna het
-adres dat `wrangler deploy` toont, vul bij de eerste berekening je code in en kies in
-je browser "Zet op beginscherm".
-
-Het kan ook zonder terminal: koppel deze repository in het Cloudflare-dashboard aan een
-Worker (Settings → Builds) en zet de twee geheimen bij Settings → Variables and Secrets.
-Elke push naar de gekoppelde branch wordt dan vanzelf gepubliceerd.
+Open daarna het adres van de Worker, maak het eerste account en vul de Claude-sleutel in.
+Wie de sleutel liever bij Cloudflare bewaart, zet daar het geheim `ANTHROPIC_API_KEY`;
+dat gaat voor op de sleutel uit de app.
 
 #### Instellingen in `wrangler.jsonc`
 
 | Variabele | Standaard | Betekenis |
 |-----------|-----------|-----------|
 | `CLAUDE_MODEL` | `claude-opus-5-5` | welk Claude-model de schatting maakt |
-| `DAILY_AI_LIMIT` | `300` | hoogste aantal berekeningen per dag, als rem op de kosten |
+| `USER_DAILY_LIMIT` | `100` | hoogste aantal berekeningen per persoon per dag |
+| `DAILY_AI_LIMIT` | `300` | hoogste aantal berekeningen per dag voor iedereen samen |
 
 #### Lokaal proberen
-
-Zet `ANTHROPIC_API_KEY` en `APP_CODE` in een bestand `.dev.vars` (staat in
-`.gitignore`) en start:
 
 ```bash
 npm run dev

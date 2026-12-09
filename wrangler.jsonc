@@ -6,18 +6,27 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "./public" },
   "durable_objects": {
-    "bindings": [{ "name": "STORE", "class_name": "Store" }]
+    "bindings": [
+      { "name": "STORE", "class_name": "Store" },
+      { "name": "ACCOUNTS", "class_name": "Accounts" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Store"] },
+    { "tag": "v2", "new_sqlite_classes": ["Accounts"] }
+  ],
   // Spraakherkenning (Whisper) voor het inspreken; draait bij Cloudflare zelf, zonder extra sleutel.
   "ai": { "binding": "AI" },
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
   "vars": {
-    // Het Claude-model dat de voedingswaarden schat, en het maximum aantal berekeningen per dag.
+    // Het Claude-model dat de voedingswaarden schat, en het maximum aantal berekeningen
+    // per dag: per persoon en voor iedereen samen.
     "CLAUDE_MODEL": "claude-opus-5-5",
+    "USER_DAILY_LIMIT": "100",
     "DAILY_AI_LIMIT": "300"
   }
-  // Geheimen (zet je in Cloudflare, niet hier): ANTHROPIC_API_KEY en APP_CODE.
+  // De Claude-sleutel vult de beheerder in de app in. Wie dat liever bij Cloudflare doet,
+  // zet daar het geheim ANTHROPIC_API_KEY; dat gaat dan voor.
 }
