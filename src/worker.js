@@ -204,6 +204,22 @@ export class Accounts extends DurableObject {
     return { ok: true, key: (config && config.apiKey) || '' };
   }
 
+  // Herstel voor de beheerder, alleen met een eenmalige code die bij Cloudflare is gezet.
+  // Zonder wachtwoord: alleen laten zien om welk account het gaat.
+  async recover(codeHash, password) {
+    if (await this.db.get('used:' + codeHash)) return { error: 'bad_code' };
+    const uid = await this.db.get('owner');
+    const user = uid ? await this.db.get('user:' + uid) : null;
+    if (!user) return { error: 'bad_code' };
+    if (password == null) return { user: this.pub(user) };
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await hashPassword(password, salt);
+    await this.db.put({ ['user:' + uid]: { ...user, salt, hash }, ['used:' + codeHash]: Date.now() });
+    await this.dropSessions(uid);
+    await this.db.delete('fail:' + user.email);
+    return { token: await this.newSession(uid), user: this.pub(user) };
+  }
+
   /* Beheer */
   async admin(uid) {
     if (!(await this.owner(uid))) return { error: 'forbidden' };
@@ -277,6 +293,19 @@ async function handleLogin(request, env) {
   if (!validEmail(email) || typeof body.password !== 'string' || !body.password || body.password.length > 200) return json({ error: 'bad_login' }, 401);
   const out = await accounts(env).login({ email, password: body.password });
   return reply(out, out.error === 'too_many' ? 429 : 401);
+}
+
+// De herstelcode is het geheim RECOVERY_CODE: "<verloopt op, in ms>.<willekeurige tekens>".
+async function handleRecover(request, env) {
+  const body = await readJson(request);
+  const code = typeof body?.code === 'string' ? body.code : '';
+  const secret = env.RECOVERY_CODE || '';
+  const expires = parseInt(secret.split('.')[0], 10) || 0;
+  const digest = text => crypto.subtle.digest('SHA-256', enc.encode(text));
+  const ok = secret.length >= 30 && code.length <= 200 && expires > Date.now() && sameBytes(await digest(code), await digest(secret));
+  if (!ok) return json({ error: 'bad_code' }, 403);
+  if (body.password != null && !validPassword(body.password)) return json({ error: 'bad_password' }, 400);
+  return reply(await accounts(env).recover(await sha256(code), body.password ?? null), 403);
 }
 
 async function handleAdmin(request, env, url, user) {
@@ -484,6 +513,7 @@ export default {
     if (path === '/api/status' && method === 'GET') return json({ ok: true, ...(await accounts(env).status()) });
     if (path === '/api/register' && method === 'POST') return handleRegister(request, env);
     if (path === '/api/login' && method === 'POST') return handleLogin(request, env);
+    if (path === '/api/recover' && method === 'POST') return handleRecover(request, env);
 
     // Al het andere vraagt een geldige sessie
     const header = request.headers.get('authorization') || '';

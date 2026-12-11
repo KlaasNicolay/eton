@@ -1989,6 +1989,7 @@ const AUTH_ERRORS = {
   bad_email: 'Vul een geldig e-mailadres in.',
   bad_name: 'Vul je naam in.',
   bad_password: 'Kies een wachtwoord van minstens 8 tekens.',
+  bad_code: 'Deze herstellink is verlopen of al gebruikt.',
   bad_key: 'Claude accepteert deze sleutel niet. Controleer of je de hele sleutel hebt geplakt.',
   owner_stays: 'De beheerder kan niet worden verwijderd.',
   forbidden: 'Dit kan alleen de beheerder.',
@@ -2039,6 +2040,41 @@ function showAuth(setup) {
     (register ? name : email).focus();
   };
   draw(!setup || invite ? 'register' : 'login');
+}
+
+// Herstellink voor de beheerder: nieuw wachtwoord kiezen zonder het oude te kennen.
+async function showRecover(code) {
+  const box = $('#auth');
+  const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
+  let who;
+  try { who = (await api('POST', '/recover', { code })).user; }
+  catch (e) {
+    box.replaceChildren(brand(), h('form', {}, h('h1', { text: 'Link werkt niet' }), h('p', { class: 'status err', text: authMessage(e) }),
+      h('button', { type: 'button', class: 'btn', onclick: () => location.replace(location.pathname) }, 'Naar inloggen')));
+    return;
+  }
+  const pass = h('input', { class: 'input', id: 'auth-pass', type: 'password', autocomplete: 'new-password', minlength: '8', required: true });
+  const user = h('input', { type: 'email', autocomplete: 'username', value: who.email, hidden: true, readonly: true });
+  const status = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const btn = h('button', { type: 'submit', class: 'btn' }, 'Wachtwoord opslaan');
+  const form = h('form', { novalidate: true },
+    h('h1', { text: 'Nieuw wachtwoord' }),
+    h('p', { class: 'note' }, 'Voor het account van ', h('b', { text: who.name }), ' met e-mailadres ', h('b', { text: who.email }), '.'),
+    user,
+    h('div', { class: 'field' }, h('label', { for: 'auth-pass', text: 'Nieuw wachtwoord (minstens 8 tekens)' }), pass),
+    status, btn);
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (pass.value.length < 8) { status.className = 'status err'; status.textContent = AUTH_ERRORS.bad_password; return; }
+    btn.disabled = true; status.className = 'status muted'; status.textContent = 'Even geduld…';
+    try {
+      const out = await api('POST', '/recover', { code, password: pass.value });
+      setSession({ token: out.token, user: out.user });
+      location.replace(location.pathname);
+    } catch (e) { btn.disabled = false; status.className = 'status err'; status.textContent = authMessage(e); }
+  });
+  box.replaceChildren(brand(), form);
+  pass.focus();
 }
 
 async function signOut() {
@@ -2204,6 +2240,9 @@ function toast(text, actionLabel, action) {
 function start(saved) {
   if (IN_CLAUDE || !ON_WEB) { startApp(saved); return; }
   installApp();
+  const waitBox = () => { const b = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Eton' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…')); $('#app').append(b); return b; };
+  const recovery = new URLSearchParams(location.search).get('herstel');
+  if (recovery) { hasBackend = true; waitBox(); showRecover(recovery); return; }
   if (session) {
     hasBackend = true;
     startApp(saved);
@@ -2215,8 +2254,7 @@ function start(saved) {
     }).catch(() => {});
     return;
   }
-  const box = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Eton' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…'));
-  $('#app').append(box);
+  const box = waitBox();
   fetch('/api/status').then(r => r.ok ? r.json() : null).catch(() => null).then(st => {
     if (st && st.ok) { hasBackend = true; showAuth(!!st.setup); }
     else { box.remove(); startApp(saved); }
