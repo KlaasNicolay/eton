@@ -603,7 +603,7 @@ async function api(method, path, body) {
 const defaultProfile = () => ({
   u: 0, sex: '', age: null, height: null, activity: 1.375,
   targetKg: null, pace: 0.5, kcalMode: 'auto', kcalManual: 2000,
-  macros: { c: 45, p: 25, f: 30 }, weights: [], intro: true,
+  macros: { c: 45, p: 25, f: 30 }, weights: [], intro: true, hs: 0,
 });
 
 function normProfile(o) {
@@ -627,6 +627,7 @@ function normProfile(o) {
       .map(w => ({ d: w.d, kg: clamp(num(w.kg), 30, 300) }))
       .sort((a, b) => a.d < b.d ? -1 : 1).slice(-400),
     intro: o.intro !== false,
+    hs: num(o.hs) || 0,           // tot hier zijn wegingen uit Apple Health overgenomen
   };
 }
 function normEntry(e) {
@@ -714,18 +715,33 @@ function mergeDay(date, data) {
   if (l.u > r.u) dirty.add('day-' + date);
   return false;
 }
+// Wegingen die de Opdracht op de iPhone naar de server stuurde, komen in je gewichtslijst.
+// Alleen wat nieuwer is dan de vorige keer: een weging die je in de app wist, blijft weg.
+function mergeHealth(doc) {
+  const fresh = (doc && Array.isArray(doc.weights) ? doc.weights : [])
+    .filter(w => w && isDateKey(w.d) && num(w.kg) != null && num(w.t) > S.profile.hs);
+  if (!fresh.length) return false;
+  editProfile(p => {
+    for (const w of fresh) p.weights = p.weights.filter(x => x.d !== w.d).concat({ d: w.d, kg: clamp(Math.round(num(w.kg) * 10) / 10, 30, 300) });
+    p.weights.sort((a, b) => a.d < b.d ? -1 : 1);
+    p.hs = Math.max(p.hs, ...fresh.map(w => num(w.t)));
+  });
+  return true;
+}
 async function pull() {
   if (!remote) return;
   lastPull = Date.now();
   try {
     const since = addDays(todayKey(), -60);
-    const [psnap, dsnap] = await Promise.all([
+    const [psnap, dsnap, hsnap] = await Promise.all([
       remote.doc('profile').get(),
       remote.where('date', '>=', since).get(),
+      IN_CLAUDE ? null : remote.doc('health').get().catch(() => null),
     ]);
     let changed = false;
     if (psnap.exists) changed = mergeProfile(psnap.data()) || changed;
     else if (S.profile.u) dirty.add('profile');
+    if (hsnap && hsnap.exists) changed = mergeHealth(hsnap.data()) || changed;
     const seen = new Set();
     for (const d of dsnap.docs) {
       const data = d.data();
@@ -1267,6 +1283,10 @@ function renderGoals() {
           h('button', { type: 'button', class: 'btn sm ghost', onclick: openPassword }, 'Wachtwoord wijzigen'),
           h('button', { type: 'button', class: 'btn sm plain', onclick: signOut }, 'Uitloggen'),
           u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
+      kids.push(h('section', { class: 'card stackf' },
+        h('h2', { text: 'Apple Health' }),
+        h('p', { class: 'small muted', text: 'Laat je gewicht vanzelf uit Apple Health in Eton komen, met een Opdracht op je iPhone. Je weegschaal-app moet je gewicht dan wel in Apple Health zetten.' }),
+        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
@@ -2246,6 +2266,78 @@ async function openAdmin() {
     h('section', { class: 'stackf' },
       h('h3', { text: 'Leden (' + data.members.length + ')' }), list,
       h('p', { class: 'small muted', text: 'Ieder lid kan per dag een beperkt aantal berekeningen doen. Je ziet elkaars dagboek niet.' })));
+}
+/* ---- Apple Health: koppellink voor een Opdracht op de iPhone ---- */
+const healthLink = token => location.origin + '/api/health/' + token;
+const HEALTH_STEPS = [
+  ['Open de app ', h => h('b', { text: 'Opdrachten' }), ' en tik op + voor een nieuwe opdracht. Noem hem bijvoorbeeld “Gewicht naar Eton”.'],
+  ['Voeg de actie ', h => h('b', { text: 'Zoek gezondheidsmonsters' }), ' toe (in het Engels: Find Health Samples; zoek op “gezondheid”). Stel in: type ', h => h('b', { text: 'Gewicht' }), ', startdatum in de ', h => h('b', { text: 'laatste 7 dagen' }), ', sorteer op startdatum, ', h => h('b', { text: 'oudste eerst' }), '.'],
+  ['Voeg ', h => h('b', { text: 'Herhaal met elk' }), ' toe (Repeat with Each), met de gezondheidsmonsters.'],
+  ['Zet binnen de herhaling een actie ', h => h('b', { text: 'Tekst' }), '. Kies in het tekstvak ', h => h('b', { text: 'Herhaal-onderdeel' }), ', tik erop, kies ', h => h('b', { text: 'Startdatum' }), ' en zet de datumnotatie op Aangepast: ', h => h('b', { text: 'yyyy-MM-dd' }), '. Typ dan een puntkomma en kies nog een keer Herhaal-onderdeel, nu met ', h => h('b', { text: 'Waarde' }), '. Het ziet eruit als: Startdatum;Waarde.'],
+  ['Voeg na de herhaling ', h => h('b', { text: 'Combineer tekst' }), ' toe (Combine Text): Herhaalresultaten, met ', h => h('b', { text: 'Nieuwe regel' }), '.'],
+  ['Voeg ', h => h('b', { text: 'Haal inhoud op van URL' }), ' toe (Get Contents of URL) en plak je koppellink. Tik op het pijltje: methode ', h => h('b', { text: 'POST' }), ', hoofdtekst ', h => h('b', { text: 'JSON' }), ', nieuw veld: sleutel ', h => h('b', { text: 'gewicht' }), ', type Tekst, waarde ', h => h('b', { text: 'Gecombineerde tekst' }), '.'],
+  ['Wil je een seintje? Voeg ', h => h('b', { text: 'Haal woordenboekwaarde op' }), ' toe voor sleutel ', h => h('b', { text: 'melding' }), ', en daarna ', h => h('b', { text: 'Toon melding' }), '.'],
+  ['Tik op ▶ om te testen. Geef toestemming voor Gezondheid en voor het versturen naar Eton (kies “Sta altijd toe”).'],
+  ['Automatisch maken: tabblad ', h => h('b', { text: 'Automatisering' }), ' → nieuwe automatisering → ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → ', h => h('b', { text: 'Is gesloten' }), ' → ', h => h('b', { text: 'Voer direct uit' }), ' → kies je opdracht. Zo gaat je gewicht naar Eton zodra je na het wegen de weegschaal-app dichtdoet.'],
+];
+function healthSteps() {
+  return h('ol', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:8px' },
+    HEALTH_STEPS.map(parts => h('li', {}, ...parts.map(x => typeof x === 'function' ? x(h) : x))));
+}
+async function openHealth() {
+  accountSheet('Apple Health', h('p', { class: 'muted', text: 'Laden…' }));
+  let data;
+  try { data = await api('GET', '/health-link'); }
+  catch (e) { if (sheetMode === 'account') sheet.querySelector('.sheet-body').replaceChildren(h('p', { class: 'status err', text: authMessage(e) })); return; }
+  if (sheetMode !== 'account') return;
+  const body = sheet.querySelector('.sheet-body');
+  let token = '';
+  const msg = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const make = async () => {
+    msg.className = 'status muted'; msg.textContent = 'Even geduld…';
+    try { token = (await api('POST', '/health-link')).token; data.active = true; data.created = Date.now(); msg.textContent = ''; paint(); }
+    catch (e) { msg.className = 'status err'; msg.textContent = authMessage(e); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(healthLink(token)); msg.className = 'status muted'; msg.textContent = 'Link gekopieerd. Plak hem in stap 6 hieronder.'; }
+    catch (e) { msg.className = 'status err'; msg.textContent = 'Kopiëren lukte niet. Houd je vinger op de link en kies Kopieer.'; }
+  };
+  const paint = () => {
+    const parts = [];
+    if (token) {
+      parts.push(h('section', { class: 'stackf' },
+        h('h3', { text: 'Je koppellink' }),
+        h('p', { class: 'small muted', text: 'Deze link zie je maar één keer. Kopieer hem nu en plak hem in de Opdracht. Deel hem met niemand: met de link kan iemand gewichten in jouw dagboek zetten.' }),
+        h('div', { class: 'copybox', text: healthLink(token) }),
+        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Link kopiëren'))));
+    } else if (data.active) {
+      const last = data.latest
+        ? 'Laatste weging ontvangen: ' + fmt1(data.latest.kg) + ' kg op ' + DF_DM.format(fromKey(data.latest.d)) + '.'
+        : 'Er is nog geen weging binnengekomen.';
+      parts.push(h('section', { class: 'stackf' },
+        h('h3', { text: 'Gekoppeld' }),
+        h('p', { class: 'small', text: last }),
+        h('p', { class: 'small muted', text: 'Link kwijt of een nieuwe telefoon? Maak een nieuwe link; de oude werkt dan niet meer.' }),
+        h('div', { class: 'chips' },
+          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Nieuwe link maken'), 'Oude link vervalt. Zeker?', make),
+          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', async () => {
+            try { await api('DELETE', '/health-link'); data.active = false; token = ''; msg.className = 'status muted'; msg.textContent = 'Koppeling verbroken. Je gewichten blijven staan.'; paint(); }
+            catch (e) { msg.className = 'status err'; msg.textContent = authMessage(e); }
+          }))));
+    } else {
+      parts.push(h('section', { class: 'stackf' },
+        h('p', { class: 'small', text: 'Eton kan als web-app niet zelf in Apple Health kijken. Een Opdracht op je iPhone kan dat wel: die pakt je wegingen van de afgelopen week en stuurt ze naar Eton. Wegingen die Eton al heeft, worden overgeslagen; per dag telt de eerste weging.' }),
+        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: make }, 'Koppellink maken'))));
+    }
+    parts.push(msg);
+    parts.push(h('section', { class: 'stackf' },
+      h('h3', { text: 'De Opdracht maken' }),
+      h('p', { class: 'small muted', text: 'Eenmalig, een paar minuten werk op je iPhone.' }),
+      healthSteps(),
+      h('p', { class: 'small muted', text: 'Let op: Apple Health is op slot zolang je iPhone vergrendeld is. Een automatisering op een vast tijdstip werkt daarom alleen als je telefoon dan ontgrendeld is. Gebruik je liever de app Health Auto Export? Plak dezelfde link dan bij een REST API-automatisering met formaat JSON.' })));
+    body.replaceChildren(...parts);
+  };
+  paint();
 }
 // Knop die een tweede tik vraagt voordat hij iets onomkeerbaars doet.
 function armed(btn, question, action) {

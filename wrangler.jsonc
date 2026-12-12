@@ -26,6 +26,22 @@
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "USER_DAILY_LIMIT": "100",
     "DAILY_AI_LIMIT": "300"
+  },
+  // Voorvertoningen van een pull request (wrangler preview). Elke voorvertoning krijgt eigen,
+  // lege Durable Objects: een eigen accountlijst en eigen dagboeken, los van de echte app.
+  "previews": {
+    "vars": {
+      "CLAUDE_MODEL": "claude-sonnet-5-5",
+      "USER_DAILY_LIMIT": "100",
+      "DAILY_AI_LIMIT": "300"
+    },
+    "ai": { "binding": "AI" },
+    "durable_objects": {
+      "bindings": [
+        { "name": "STORE", "class_name": "Store" },
+        { "name": "ACCOUNTS", "class_name": "Accounts" }
+      ]
+    }
   }
   // De Claude-sleutel vult de beheerder in de app in. Wie dat liever bij Cloudflare doet,
   // zet daar het geheim ANTHROPIC_API_KEY; dat gaat dan voor.

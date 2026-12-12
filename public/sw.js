@@ -1,6 +1,6 @@
 // Houdt de app zelf beschikbaar zonder verbinding. Gegevens en Claude-aanroepen (/api)
 // gaan altijd rechtstreeks naar de server.
-const CACHE = 'eton-v6';
+const CACHE = 'eton-v7';
 const SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
