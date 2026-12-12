@@ -38,7 +38,7 @@ logt in met een eigen account en heeft een eigen dagboek.
 | Onderdeel | Bestand | Wat het doet |
 |-----------|---------|--------------|
 | App | `public/` | de pagina, het app-icoon, `manifest.webmanifest` en `sw.js` (opent ook zonder internet) |
-| Server | `src/worker.js` | accounts, de vraag aan Claude, uitschrijven van opnames en de opslag |
+| Server | `src/worker.js` | accounts, de vraag aan Claude, uitschrijven van opnames, gewicht uit Apple Health en de opslag |
 | Accounts | Durable Object `Accounts` | gebruikers, sessies, de uitnodigingscode en de Claude-sleutel |
 | Dagboek | Durable Object `Store` | per gebruiker één eigen dagboek |
 | Spraak | Workers AI (Whisper) | zet wat je inspreekt om in tekst; draait bij Cloudflare, zonder extra sleutel |
@@ -55,6 +55,20 @@ logt in met een eigen account en heeft een eigen dagboek.
 - De beheerder kan een lid een tijdelijk wachtwoord geven of verwijderen. Er worden geen
   e-mails verstuurd; het e-mailadres is alleen de inlognaam.
 - Wachtwoorden worden alleen als PBKDF2-hash bewaard. Niemand ziet het dagboek van een ander.
+
+#### Apple Health
+
+Een web-app kan niet zelf in Apple Health kijken. Daarom stuurt een Opdracht (Shortcuts) op de
+iPhone je wegingen naar Eton.
+
+- Onder **Doelen → Apple Health** maak je een eigen **koppellink**. Die zie je één keer; de server
+  bewaart alleen een hash. Een nieuwe link maakt de oude ongeldig.
+- De Opdracht stuurt met `POST` naar die link een JSON-veld `gewicht` met één regel per weging,
+  zoals `2026-12-12;82,3`. Ook andere datumnotaties en het JSON-formaat van de app Health Auto
+  Export worden begrepen. Per dag telt de eerste weging.
+- De server bewaart de wegingen apart (`health`); de app neemt bij het openen alleen nieuwe of
+  gewijzigde wegingen over in je gewichtslijst. Een weging die je in de app wist, komt niet terug.
+- De stappen om de Opdracht te maken staan in de app zelf.
 
 #### Online zetten
 

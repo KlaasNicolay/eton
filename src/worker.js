@@ -5,6 +5,7 @@
 // - /api/transcribe  schrijft een ingesproken opname uit (Whisper via Workers AI)
 // - /api/store       bewaart het dagboek van de ingelogde gebruiker
 // - /api/admin       voor de beheerder: Claude-sleutel, uitnodigingslink en leden
+// - /api/health      gewicht uit Apple Health, via een Opdracht op de iPhone met een eigen koppellink
 // - al het andere komt uit de map public (de app zelf)
 //
 // Het eerste account wordt de beheerder. Daarna kan alleen iemand met de uitnodigingscode
@@ -57,7 +58,9 @@ const MAX_IMAGE = 7_000_000;        // base64-tekens, ruim 5 MB aan foto
 const MAX_DOC = 250_000;            // tekens per opgeslagen document
 const MAX_AUDIO = 4_000_000;        // base64-tekens, ruim een minuut spraak
 const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
-const KEY_RE = /^(profile|day-\d{4}-\d{2}-\d{2})$/;
+const KEY_RE = /^(profile|health|day-\d{4}-\d{2}-\d{2})$/;
+const MAX_HEALTH = 100_000;         // tekens per bericht van de Opdracht
+const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})$/;
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
 const FALLBACK_MODELS = /^claude-(fable-5|opus-5|sonnet-5-5)/;
 // Modellen waaruit de beheerder in de app kan kiezen.
@@ -182,6 +185,34 @@ export class Accounts extends DurableObject {
   async removeUser(user) {
     await this.dropSessions(user.id);
     await this.db.delete(['user:' + user.id, 'email:' + user.email, 'fail:' + user.email]);
+    if (user.hook) await this.db.delete('hook:' + user.hook);
+  }
+
+  /* Koppellink voor Apple Health: alleen de hash wordt bewaard. */
+  async hookStatus(uid) {
+    const user = await this.db.get('user:' + uid);
+    return { active: !!(user && user.hook), created: (user && user.hookAt) || null };
+  }
+  async hookCreate(uid) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    const token = randomId(33);
+    const hash = await sha256(token);
+    if (user.hook) await this.db.delete('hook:' + user.hook);
+    await this.db.put({ ['hook:' + hash]: uid, ['user:' + uid]: { ...user, hook: hash, hookAt: Date.now() } });
+    return { token };
+  }
+  async hookRevoke(uid) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    if (user.hook) await this.db.delete('hook:' + user.hook);
+    const { hook, hookAt, ...rest } = user;
+    await this.db.put('user:' + uid, rest);
+    return { ok: true };
+  }
+  async hookUser(hash) {
+    const uid = await this.db.get('hook:' + hash);
+    return uid && (await this.db.get('user:' + uid)) ? uid : null;
   }
   async deleteAccount(uid, password) {
     const user = await this.db.get('user:' + uid);
@@ -381,6 +412,23 @@ export class Store extends DurableObject {
   async wipe() {
     await this.ctx.storage.deleteAll();
   }
+  // Wegingen uit Apple Health. Een weging die al zo bekend is, krijgt geen nieuwe tijd,
+  // zodat de app hem niet opnieuw overneemt (ook niet als je hem in de app hebt gewist).
+  async importWeights(list) {
+    const now = Date.now();
+    const doc = (await this.ctx.storage.get('health')) || { weights: [] };
+    const byDate = new Map(doc.weights.map(w => [w.d, w]));
+    let added = 0, changed = 0;
+    for (const { d, kg } of list) {
+      const old = byDate.get(d);
+      if (old && old.kg === kg) continue;
+      if (old) changed++; else added++;
+      byDate.set(d, { d, kg, t: now });
+    }
+    const weights = [...byDate.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-400);
+    await this.ctx.storage.put('health', { u: now, last: now, weights });
+    return { added, changed, latest: weights.length ? weights[weights.length - 1] : null };
+  }
 }
 
 const diary = (env, uid) => env.STORE.get(env.STORE.idFromName('u:' + uid));
@@ -396,6 +444,7 @@ async function handleStore(request, env, url, user) {
   }
   if (!KEY_RE.test(key)) return json({ error: 'bad_key' }, 400);
   if (request.method === 'GET') return json({ doc: await mine.read(key) });
+  if (key === 'health') return json({ error: 'method' }, 405);    // alleen de Opdracht schrijft hier
   if (request.method === 'DELETE') { await mine.remove(key); return json({ ok: true }); }
   if (request.method === 'PUT') {
     const raw = await request.text();
@@ -406,6 +455,105 @@ async function handleStore(request, env, url, user) {
     await mine.write(key, doc);
     return json({ ok: true });
   }
+  return json({ error: 'method' }, 405);
+}
+
+/* ------------------------------------------------------------------ */
+/* Apple Health: de Opdracht op de iPhone stuurt wegingen naar Eton    */
+/* ------------------------------------------------------------------ */
+
+const MONTHS = { jan: 1, feb: 2, mrt: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
+const pad2 = n => String(n).padStart(2, '0');
+function dateKey(y, m, d) {
+  y = +y; m = +m; d = +d;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCMonth() === m - 1 ? y + '-' + pad2(m) + '-' + pad2(d) : null;
+}
+// Vindt een datum in een regel: 2026-12-12, 12-12-2026, 12/12/2026 of 12 dec. 2026.
+function findDate(text) {
+  let m = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return { key: dateKey(m[1], m[2], m[3]), end: m.index + m[0].length };
+  m = text.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) return { key: dateKey(m[3], m[2], m[1]), end: m.index + m[0].length };
+  m = text.match(/(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})/i);
+  if (m && MONTHS[m[2].toLowerCase()]) return { key: dateKey(m[3], MONTHS[m[2].toLowerCase()], m[1]), end: m.index + m[0].length };
+  return null;
+}
+// Eén regel per weging, zoals "2026-12-12;82,3" of "12 dec. 2026 om 08:01 82,3 kg".
+function parseWeightLines(text) {
+  const out = [];
+  for (const line of String(text).split(/[\r\n]+/)) {
+    const date = findDate(line);
+    if (!date || !date.key) continue;
+    const rest = line.slice(date.end).replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, ' ');
+    const nums = rest.match(/\d+(?:[.,]\d+)?/g);
+    if (!nums) continue;
+    let kg = parseFloat(nums[nums.length - 1].replace(',', '.'));
+    if (/\b(lb|lbs|pond)\b/i.test(rest)) kg *= 0.45359237;
+    out.push({ d: date.key, kg });
+  }
+  return out;
+}
+// Het formaat van de app Health Auto Export, als iemand die liever gebruikt.
+function parseAutoExport(body) {
+  const metrics = body?.data?.metrics;
+  if (!Array.isArray(metrics)) return [];
+  const out = [];
+  for (const m of metrics) {
+    if (!m || !/weight|body_mass/i.test(m.name || '') || /lean/i.test(m.name || '')) continue;
+    const toKg = /lb/i.test(m.units || '') ? 0.45359237 : 1;
+    for (const p of Array.isArray(m.data) ? m.data : []) {
+      const date = typeof p?.date === 'string' ? findDate(p.date) : null;
+      if (date && date.key && typeof p.qty === 'number') out.push({ d: date.key, kg: p.qty * toKg });
+    }
+  }
+  return out;
+}
+function cleanWeights(list) {
+  const byDate = new Map();
+  for (const { d, kg } of list) {
+    if (!Number.isFinite(kg) || kg < 30 || kg > 300) continue;
+    if (!byDate.has(d)) byDate.set(d, Math.round(kg * 10) / 10);   // per dag telt de eerste: de ochtendweging
+  }
+  return [...byDate].map(([d, kg]) => ({ d, kg })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-60);
+}
+
+async function handleHealthHook(request, env, token) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405);
+  const uid = await accounts(env).hookUser(await sha256(token));
+  if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Eton bij Doelen.' }, 403);
+  const raw = await request.text();
+  if (raw.length > MAX_HEALTH) return json({ error: 'too_large' }, 413);
+  let body = null;
+  try { body = JSON.parse(raw); } catch { /* ook platte tekst is goed */ }
+  let found = [];
+  if (body && typeof body === 'object') {
+    const field = body.gewicht ?? body.weight ?? body.weights;
+    if (Array.isArray(field)) found = parseWeightLines(field.map(String).join('\n'));
+    else if (field != null) found = parseWeightLines(field);
+    else found = parseAutoExport(body);
+  } else found = parseWeightLines(raw);
+  const weights = cleanWeights(found);
+  if (!weights.length) return json({ ok: true, added: 0, changed: 0, melding: 'Geen gewicht gevonden om over te nemen.' });
+  const out = await diary(env, uid).importWeights(weights);
+  const fmtKg = kg => String(kg).replace('.', ',');
+  const melding = out.added || out.changed
+    ? 'Eton: ' + (out.added + out.changed) + (out.added + out.changed === 1 ? ' weging' : ' wegingen') + ' overgenomen. Laatste: ' + fmtKg(out.latest.kg) + ' kg.'
+    : 'Eton is al bij. Laatste: ' + fmtKg(out.latest.kg) + ' kg.';
+  return json({ ok: true, added: out.added, changed: out.changed, melding });
+}
+
+async function handleHealthLink(request, env, user) {
+  const dir = accounts(env);
+  if (request.method === 'GET') {
+    const out = await dir.hookStatus(user.id);
+    const doc = await diary(env, user.id).read('health');
+    const latest = doc && doc.weights.length ? doc.weights[doc.weights.length - 1] : null;
+    return json({ ...out, last: (doc && doc.last) || null, latest });
+  }
+  if (request.method === 'POST') return reply(await dir.hookCreate(user.id), 401);
+  if (request.method === 'DELETE') return reply(await dir.hookRevoke(user.id), 401);
   return json({ error: 'method' }, 405);
 }
 
@@ -533,6 +681,8 @@ export default {
     if (path === '/api/register' && method === 'POST') return handleRegister(request, env);
     if (path === '/api/login' && method === 'POST') return handleLogin(request, env);
     if (path === '/api/recover' && method === 'POST') return handleRecover(request, env);
+    const hook = path.match(HOOK_RE);
+    if (hook) return handleHealthHook(request, env, hook[1]);
 
     // Al het andere vraagt een geldige sessie
     const header = request.headers.get('authorization') || '';
@@ -561,6 +711,7 @@ export default {
       return reply(out, 400);
     }
     if (path === '/api/admin' || path.startsWith('/api/admin/')) return handleAdmin(request, env, url, user);
+    if (path === '/api/health-link') return handleHealthLink(request, env, user);
     if (path === '/api/ai') return handleAi(request, env, user);
     if (path === '/api/transcribe') return handleTranscribe(request, env, user);
     if (path === '/api/store' || path.startsWith('/api/store/')) return handleStore(request, env, url, user);
