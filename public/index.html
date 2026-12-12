@@ -555,10 +555,13 @@ const ACTIVITY = [
   [1.725, 'Zeer actief, bijna elke dag sporten'],
 ];
 const PRESETS = [
-  ['Gebalanceerd', { c: 45, p: 25, f: 30 }],
-  ['Eiwitrijk', { c: 35, p: 35, f: 30 }],
-  ['Koolhydraatarm', { c: 20, p: 35, f: 45 }],
-  ['Duursport', { c: 55, p: 20, f: 25 }],
+  ['Gebalanceerd', { c: 45, p: 25, f: 30 }, 'Van alles wat: een gewone, gevarieerde verdeling.'],
+  ['Eiwitrijk', { c: 35, p: 35, f: 30 }, 'Extra eiwit, fijn bij afvallen of krachttraining: het verzadigt en spaart je spieren.'],
+  ['Mediterraan', { c: 40, p: 20, f: 40 }, 'Veel groente, peulvruchten, vis, noten en olijfolie. Ruim in (gezonde) vetten.'],
+  ['Zone', { c: 40, p: 30, f: 30 }, 'De bekende 40-30-30-verdeling, bedoeld voor een stabiele bloedsuiker.'],
+  ['Vetarm', { c: 55, p: 25, f: 20 }, 'Weinig vet en veel koolhydraten, zoals bij veel plantaardig eten.'],
+  ['Koolhydraatarm', { c: 20, p: 35, f: 45 }, 'Minder brood, pasta, rijst en suiker; meer eiwit en vet.'],
+  ['Ketogeen', { c: 5, p: 20, f: 75 }, 'Bijna geen koolhydraten en heel veel vet, zodat je lichaam op vetverbranding overschakelt. Streng dieet: overleg bij medicijnen of een aandoening eerst met je arts.'],
 ];
 const MACROS = [
   { k: 'c', label: 'Koolhydraten', cls: 'c-carb', kcal: 4 },
@@ -1226,10 +1229,11 @@ function renderGoals() {
 
   /* Macroverdeling */
   goalOut.sliders = {};
+  goalOut.presetNote = h('p', { class: 'small muted' });
   goalOut.presets = PRESETS.map(([name, m]) => h('button', { type: 'button', class: 'chip', onclick: () => { editProfile(q => { q.macros = { ...m }; }); updateGoalOut(); } }, name));
   goalOut.stack = h('div', { class: 'stack' }, MACROS.map(m => h('i', { class: m.cls })));
   const sliderRows = MACROS.map(m => {
-    const range = h('input', { type: 'range', id: 'f-macro-' + m.k, min: '10', max: '70', step: '5', value: String(p.macros[m.k]) });
+    const range = h('input', { type: 'range', id: 'f-macro-' + m.k, min: '5', max: '90', step: '5', value: String(p.macros[m.k]) });
     const out = h('output', { for: 'f-macro-' + m.k });
     range.addEventListener('input', () => { editProfile(q => { setMacro(q.macros, m.k, parseInt(range.value, 10)); }); updateGoalOut(); });
     goalOut.sliders[m.k] = { range, out };
@@ -1238,6 +1242,7 @@ function renderGoals() {
   kids.push(h('section', { class: 'card stackf' },
     h('h2', { text: 'Macroverdeling' }),
     h('div', { class: 'chips' }, goalOut.presets),
+    goalOut.presetNote,
     goalOut.stack, ...sliderRows,
     h('p', { class: 'small muted', text: 'De drie percentages tellen samen altijd op tot 100. Verschuif er één en de andere twee bewegen mee.' })));
 
@@ -1278,11 +1283,11 @@ function renderGoals() {
 
 function setMacro(m, key, v) {
   const others = ['c', 'p', 'f'].filter(k => k !== key);
-  v = clamp(Math.round(v / 5) * 5, 10, 70);
+  v = clamp(Math.round(v / 5) * 5, 5, 90);
   const rest = 100 - v;
   const a = m[others[0]], b = m[others[1]];
   let na = Math.round(rest * (a / (a + b)) / 5) * 5;
-  na = clamp(na, 10, rest - 10);
+  na = clamp(na, 5, rest - 5);
   m[key] = v; m[others[0]] = na; m[others[1]] = rest - na;
 }
 
@@ -1325,7 +1330,14 @@ function updateGoalOut() {
     s.out.replaceChildren(h('b', { text: p.macros[m.k] + '%' }), ' · ' + fmt(g[m.k]) + ' g');
     goalOut.stack.children[i].style.width = p.macros[m.k] + '%';
   });
-  PRESETS.forEach(([, m], i) => goalOut.presets[i].setAttribute('aria-pressed', String(m.c === p.macros.c && m.p === p.macros.p && m.f === p.macros.f)));
+  let chosen = null;
+  PRESETS.forEach((preset, i) => {
+    const m = preset[1];
+    const on = m.c === p.macros.c && m.p === p.macros.p && m.f === p.macros.f;
+    if (on) chosen = preset;
+    goalOut.presets[i].setAttribute('aria-pressed', String(on));
+  });
+  goalOut.presetNote.textContent = chosen ? chosen[0] + ': ' + chosen[2] : 'Eigen verdeling: je hebt de schuifjes zelf ingesteld.';
 }
 
 function updateSyncNote() {
