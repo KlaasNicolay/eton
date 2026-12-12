@@ -60,6 +60,9 @@ const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|day-\d{4}-\d{2}-\d{2})$/;
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
 const FALLBACK_MODELS = /^claude-(fable-5|opus-5|sonnet-5-5)/;
+// Modellen waaruit de beheerder in de app kan kiezen.
+const MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -201,7 +204,7 @@ export class Accounts extends DurableObject {
     if ((counts.get(mine) || 0) >= userLimit || (total || 0) >= totalLimit) return { error: 'daily_limit' };
     await this.db.put({ [mine]: (counts.get(mine) || 0) + 1, [all]: (total || 0) + 1 });
     const config = await this.db.get('config');
-    return { ok: true, key: (config && config.apiKey) || '' };
+    return { ok: true, key: (config && config.apiKey) || '', model: (config && config.model) || '' };
   }
 
   // Herstel voor de beheerder, alleen met een eenmalige code die bij Cloudflare is gezet.
@@ -229,6 +232,7 @@ export class Accounts extends DurableObject {
     return {
       invite: config.invite || '',
       keyHint: config.apiKey ? '…' + config.apiKey.slice(-4) : '',
+      model: config.model || '',
       members: users.map(u => ({ ...this.pub(u), created: u.created })),
     };
   }
@@ -237,6 +241,12 @@ export class Accounts extends DurableObject {
     const config = (await this.db.get('config')) || {};
     await this.db.put('config', { ...config, apiKey: key });
     return { ok: true, keyHint: key ? '…' + key.slice(-4) : '' };
+  }
+  async setModel(uid, model) {
+    if (!(await this.owner(uid))) return { error: 'forbidden' };
+    const config = (await this.db.get('config')) || {};
+    await this.db.put('config', { ...config, model });
+    return { ok: true, model };
   }
   async newInvite(uid) {
     if (!(await this.owner(uid))) return { error: 'forbidden' };
@@ -308,6 +318,9 @@ async function handleRecover(request, env) {
   return reply(await accounts(env).recover(await sha256(code), body.password ?? null), 403);
 }
 
+// De keuze van de beheerder gaat voor; anders de instelling uit wrangler.jsonc.
+const modelFor = (env, chosen) => (MODELS.includes(chosen) ? chosen : env.CLAUDE_MODEL || DEFAULT_MODEL);
+
 async function handleAdmin(request, env, url, user) {
   if (user.role !== 'owner') return json({ error: 'forbidden' }, 403);
   const path = url.pathname.slice('/api/admin'.length);
@@ -315,6 +328,7 @@ async function handleAdmin(request, env, url, user) {
   if (path === '' && request.method === 'GET') {
     const out = await dir.admin(user.id);
     if (env.ANTHROPIC_API_KEY) out.keyHint = 'ingesteld bij Cloudflare';
+    if (!out.error) out.model = modelFor(env, out.model);
     return reply(out, 403);
   }
   if (path === '/key' && request.method === 'POST') {
@@ -329,6 +343,11 @@ async function handleAdmin(request, env, url, user) {
       console.error('Sleutel kon niet worden gecontroleerd:', error?.message || error);
     }
     return reply(await dir.setKey(user.id, key), 403);
+  }
+  if (path === '/model' && request.method === 'POST') {
+    const body = await readJson(request);
+    if (!MODELS.includes(body?.model)) return json({ error: 'bad_model' }, 400);
+    return reply(await dir.setModel(user.id, body.model), 403);
   }
   if (path === '/invite' && request.method === 'POST') return reply(await dir.newInvite(user.id), 403);
   const member = path.match(/^\/members\/([A-Za-z0-9_-]{6,40})(\/password)?$/);
@@ -424,7 +443,7 @@ async function handleAi(request, env, user) {
   if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.media_type, data: image.data } });
   content.push({ type: 'text', text: prompt });
 
-  const model = env.CLAUDE_MODEL || 'claude-opus-5-5';
+  const model = modelFor(env, spent.model);
   const params = {
     model,
     max_tokens: 8000,

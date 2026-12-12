@@ -2154,6 +2154,26 @@ async function openAdmin() {
     } catch (e) { keyMsg.className = 'status err'; keyMsg.textContent = authMessage(e); }
   };
 
+  /* Model */
+  const MODEL_CHOICES = [
+    ['claude-sonnet-5-5', 'Sonnet 5.5', 'Aanbevolen. Goede schattingen uit tekst en foto’s, ongeveer 0,5 tot 1,5 dollarcent per invoer.'],
+    ['claude-opus-5-5', 'Opus 5.5', 'Het sterkst, vooral bij lastige foto’s. Ongeveer twee keer zo duur als Sonnet.'],
+    ['claude-haiku-5-5', 'Haiku 5.5', 'Het goedkoopst: minder dan 0,1 dollarcent per invoer. Prima voor tekst, minder zeker bij foto’s.'],
+  ];
+  const modelMsg = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const modelNote = h('p', { class: 'small muted' });
+  const modelChips = MODEL_CHOICES.map(([id, label]) => h('button', { type: 'button', class: 'chip', onclick: async () => {
+    if (id === data.model) return;
+    modelMsg.className = 'status muted'; modelMsg.textContent = 'Opslaan…';
+    try { data.model = (await api('POST', '/admin/model', { model: id })).model; paintModel(); modelMsg.textContent = 'Opgeslagen. Geldt vanaf de volgende berekening, voor iedereen.'; }
+    catch (e) { modelMsg.className = 'status err'; modelMsg.textContent = authMessage(e); }
+  } }, label));
+  const paintModel = () => {
+    MODEL_CHOICES.forEach(([id, , note], i) => { modelChips[i].setAttribute('aria-pressed', String(id === data.model)); if (id === data.model) modelNote.textContent = note; });
+    if (!MODEL_CHOICES.some(([id]) => id === data.model)) modelNote.textContent = 'Nu ingesteld: ' + data.model;
+  };
+  paintModel();
+
   /* Uitnodigen */
   const linkBox = h('div', { class: 'copybox' });
   const inviteMsg = h('div', { class: 'status muted', 'aria-live': 'polite' });
@@ -2202,6 +2222,10 @@ async function openAdmin() {
       h('p', { class: 'small muted', text: 'Met deze sleutel rekent Claude voor iedereen in de app; de kosten zijn voor jou. Maak een sleutel op platform.claude.com onder “API keys” en plak hem hier. De sleutel wordt op de server bewaard en is daarna niet meer uit te lezen.' }),
       keyInput, keyMsg,
       h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: saveKey }, data.keyHint ? 'Sleutel vervangen' : 'Sleutel opslaan'))),
+    h('section', { class: 'stackf' },
+      h('h3', { text: 'Model' }),
+      h('p', { class: 'small muted', text: 'Welk Claude-model de calorieën en macro’s schat. De prijzen zijn schattingen.' }),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Claude-model' }, modelChips), modelNote, modelMsg),
     h('section', { class: 'stackf' },
       h('h3', { text: 'Uitnodigen' }),
       h('p', { class: 'small muted', text: 'Stuur deze link naar wie mee mag doen. Via de link maakt iemand een eigen account met een eigen dagboek.' }),

@@ -21,9 +21,9 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   "vars": {
-    // Het Claude-model dat de voedingswaarden schat, en het maximum aantal berekeningen
-    // per dag: per persoon en voor iedereen samen.
-    "CLAUDE_MODEL": "claude-opus-5-5",
+    // Het Claude-model dat de voedingswaarden schat (de beheerder kan in de app een ander
+    // kiezen), en het maximum aantal berekeningen per dag: per persoon en voor iedereen samen.
+    "CLAUDE_MODEL": "claude-sonnet-5-5",
     "USER_DAILY_LIMIT": "100",
     "DAILY_AI_LIMIT": "300"
   }

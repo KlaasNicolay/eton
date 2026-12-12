@@ -78,7 +78,7 @@ dat gaat voor op de sleutel uit de app.
 
 | Variabele | Standaard | Betekenis |
 |-----------|-----------|-----------|
-| `CLAUDE_MODEL` | `claude-opus-5-5` | welk Claude-model de schatting maakt |
+| `CLAUDE_MODEL` | `claude-sonnet-5-5` | welk Claude-model de schatting maakt; de beheerder kan in de app Sonnet, Opus of Haiku kiezen |
 | `USER_DAILY_LIMIT` | `100` | hoogste aantal berekeningen per persoon per dag |
 | `DAILY_AI_LIMIT` | `300` | hoogste aantal berekeningen per dag voor iedereen samen |
 
