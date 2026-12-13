@@ -2327,9 +2327,26 @@ async function openHealth() {
     data.active = true; data.created = Date.now();
     paint();
     say(copied
-      ? 'Je koppellink staat op je klembord. Tik in Opdrachten op “Voeg opdracht toe” en plak de link als erom wordt gevraagd.'
+      ? 'Je koppellink staat op je klembord. Kies in het deelmenu de app Opdrachten.'
       : 'Kopieer de link hierboven en plak hem als Opdrachten erom vraagt.');
-    location.href = SHORTCUT_FILE;
+    addShortcut();
+  };
+  // Het bestand gaat via het deelmenu naar de app Opdrachten; gewoon openen toont in de web-app alleen tekens.
+  let shortcutFile = null;
+  fetch(SHORTCUT_FILE).then(r => r.ok ? r.blob() : null).then(b => {
+    if (b) shortcutFile = new File([b], SHORTCUT_NAME + '.shortcut', { type: 'application/octet-stream' });
+  }).catch(() => {});
+  const saveShortcut = () => {
+    const a = h('a', { href: SHORTCUT_FILE, download: SHORTCUT_NAME + '.shortcut' });
+    document.body.append(a); a.click(); a.remove();
+    say('De opdracht is gedownload. Open de app Bestanden → Downloads en tik op “' + SHORTCUT_NAME + '”.');
+  };
+  const addShortcut = async () => {
+    if (shortcutFile && navigator.canShare && navigator.canShare({ files: [shortcutFile] })) {
+      try { await navigator.share({ files: [shortcutFile] }); return; }
+      catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    if (shortcutFile || !token) saveShortcut();
   };
   const runNow = () => { location.href = SHORTCUT_RUN; };
 
@@ -2348,6 +2365,11 @@ async function openHealth() {
         data.active ? h('button', { type: 'button', class: 'btn sm ghost', onclick: runNow }, 'Nu ophalen') : null)));
     if (token) {
       parts.push(h('section', { class: 'stackf' },
+        h('h3', { text: 'Opdracht toevoegen' }),
+        h('p', { class: 'small', text: 'Tik hieronder en kies in het deelmenu de app Opdrachten. Tik daar op “Voeg opdracht toe” en plak je koppellink als erom wordt gevraagd.' }),
+        h('div', { class: 'chips' },
+          h('button', { type: 'button', class: 'btn sm', onclick: addShortcut }, 'Opdracht toevoegen'),
+          h('button', { type: 'button', class: 'btn sm plain', onclick: saveShortcut }, 'Of downloaden')),
         h('p', { class: 'small muted', text: 'Je koppellink (deel hem met niemand):' }),
         h('div', { class: 'copybox', text: healthLink(token) })));
     }
