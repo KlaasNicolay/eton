@@ -5,7 +5,7 @@ De Opdracht:
 1. vraagt bij installatie om je koppellink uit Eton (importvraag);
 2. vraagt Eton of een overdracht nodig is (45 minuten pauze, behalve met invoer "nu");
 3. zoekt je wegingen van de laatste 30 dagen in Apple Health, oudste eerst;
-4. stuurt ze als regels "datum;waarde" naar je koppellink;
+4. stuurt de datums en de waarden als twee lijsten naar je koppellink;
 5. toont het antwoord van Eton als je hem met de knop in Eton startte.
 
 Ondertekenen kan alleen op een Mac:
@@ -58,11 +58,11 @@ def attach(v):
     return {'Value': v, 'WFSerializationType': 'WFTextTokenAttachment'}
 
 
-def prop(v, name, date_format=None):
+def prop(v, name, iso=False):
     v = dict(v)
     aggs = [{'Type': 'WFPropertyVariableAggrandizement', 'PropertyName': name}]
-    if date_format:
-        aggs.append({'Type': 'WFDateFormatVariableAggrandizement', 'WFDateFormatStyle': 'Custom', 'WFDateFormat': date_format})
+    if iso:
+        aggs.append({'Type': 'WFDateFormatVariableAggrandizement', 'WFDateFormatStyle': 'ISO 8601', 'WFISO8601IncludeTime': True})
     v['Aggrandizements'] = aggs
     return v
 
@@ -70,7 +70,7 @@ def prop(v, name, date_format=None):
 # 0. De koppellink: bij het toevoegen vraagt iOS hierom (importvraag op actie 0).
 link_id = uid()
 act('is.workflow.actions.gettext', {'UUID': link_id, 'WFTextActionText': ''})
-act('is.workflow.actions.setvariable', {'WFVariableName': 'Koppellink', 'WFInput': attach(out(link_id, 'Tekst'))})
+act('is.workflow.actions.setvariable', {'WFVariableName': 'Koppellink', 'WFInput': attach(out(link_id, 'Text'))})
 
 # 1. Is een overdracht nodig?
 need_id = uid()
@@ -82,12 +82,13 @@ g1 = uid()
 act('is.workflow.actions.conditional', {
     'GroupingIdentifier': g1, 'WFControlFlowMode': 0,
     'WFCondition': 99, 'WFConditionalActionString': 'nee',          # 99 = bevat
-    'WFInput': {'Type': 'Variable', 'Variable': attach(out(need_id, 'Inhoud van URL'))},
+    'WFInput': {'Type': 'Variable', 'Variable': attach(out(need_id, 'Contents of URL'))},
 })
 act('is.workflow.actions.exit', {})
 act('is.workflow.actions.conditional', {'GroupingIdentifier': g1, 'WFControlFlowMode': 2})
 
 # 2. Wegingen van de laatste 30 dagen, oudste eerst.
+#    Operator 4 = "is", 1001 = "is in de laatste" (1002 zou "is vandaag" zijn); Unit 16 = dagen.
 find_id = uid()
 act('is.workflow.actions.filter.health.quantity', {
     'UUID': find_id,
@@ -98,8 +99,8 @@ act('is.workflow.actions.filter.health.quantity', {
             'WFActionParameterFilterTemplates': [
                 {'Bounded': True, 'Operator': 4, 'Property': 'Type', 'Removable': False,
                  'Values': {'Enumeration': {'Value': 'Weight', 'WFSerializationType': 'WFStringSubstitutableState'}}},
-                {'Bounded': True, 'Operator': 1002, 'Property': 'Start Date', 'Removable': True,
-                 'Values': {'Number': '30', 'Unit': 16}},
+                {'Bounded': True, 'Operator': 1001, 'Property': 'Start Date', 'Removable': True,
+                 'Values': {'Number': 30, 'Unit': 16}},
             ],
         },
         'WFSerializationType': 'WFContentPredicateTableTemplate',
@@ -107,35 +108,26 @@ act('is.workflow.actions.filter.health.quantity', {
     'WFContentItemSortProperty': 'Start Date',
     'WFContentItemSortOrder': 'Oldest First',
 })
+samples = out(find_id, 'Health Samples')
 
-# 3. Per weging een regel "2026-12-12;82,3".
+# 3. Geen wegingen gevonden: stoppen.
 g2 = uid()
-act('is.workflow.actions.repeat.each', {
-    'GroupingIdentifier': g2, 'WFControlFlowMode': 0,
-    'WFInput': attach(out(find_id, 'Gezondheidsmonsters')),
+act('is.workflow.actions.conditional', {
+    'GroupingIdentifier': g2, 'WFControlFlowMode': 0, 'WFCondition': 101,      # 101 = heeft geen waarde
+    'WFInput': {'Type': 'Variable', 'Variable': attach(samples)},
 })
-line_id = uid()
-item = var('Repeat Item')
-act('is.workflow.actions.gettext', {
-    'UUID': line_id,
-    'WFTextActionText': text(prop(item, 'Start Date', 'yyyy-MM-dd'), ';', prop(item, 'Value')),
-})
-rep_id = uid()
-act('is.workflow.actions.repeat.each', {'GroupingIdentifier': g2, 'WFControlFlowMode': 2, 'UUID': rep_id})
-lines_id = uid()
-act('is.workflow.actions.text.combine', {
-    'UUID': lines_id, 'WFTextSeparator': 'New Lines',
-    'text': attach(out(rep_id, 'Herhaalresultaten')),
-})
+act('is.workflow.actions.exit', {})
+act('is.workflow.actions.conditional', {'GroupingIdentifier': g2, 'WFControlFlowMode': 2})
 
-# 4. Versturen.
+# 4. Versturen: twee lijsten met op elke regel een datum of een waarde, in dezelfde volgorde.
 send_id = uid()
 act('is.workflow.actions.downloadurl', {
     'UUID': send_id, 'WFHTTPMethod': 'POST', 'WFHTTPBodyType': 'JSON',
     'WFURL': text(var('Koppellink')),
     'WFJSONValues': {
         'Value': {'WFDictionaryFieldValueItems': [
-            {'WFItemType': 0, 'WFKey': text('gewicht'), 'WFValue': text(out(lines_id, 'Gecombineerde tekst'))},
+            {'WFItemType': 0, 'WFKey': text('datums'), 'WFValue': text(prop(samples, 'Start Date', iso=True))},
+            {'WFItemType': 0, 'WFKey': text('waarden'), 'WFValue': text(prop(samples, 'Value'))},
         ]},
         'WFSerializationType': 'WFDictionaryFieldValue',
     },
@@ -150,12 +142,12 @@ act('is.workflow.actions.conditional', {
 })
 msg_id = uid()
 act('is.workflow.actions.getvalueforkey', {
-    'UUID': msg_id, 'WFDictionaryKey': 'melding',
-    'WFInput': attach(out(send_id, 'Inhoud van URL')),
+    'UUID': msg_id, 'WFGetDictionaryValueType': 'Value', 'WFDictionaryKey': 'melding',
+    'WFInput': attach(out(send_id, 'Contents of URL')),
 })
 act('is.workflow.actions.notification', {
     'WFNotificationActionTitle': 'Eton',
-    'WFNotificationActionBody': text(out(msg_id, 'Woordenboekwaarde')),
+    'WFNotificationActionBody': text(out(msg_id, 'Dictionary Value')),
 })
 act('is.workflow.actions.conditional', {'GroupingIdentifier': g3, 'WFControlFlowMode': 2})
 
