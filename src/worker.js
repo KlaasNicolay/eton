@@ -530,6 +530,13 @@ async function handleHealthHook(request, env, token) {
   try { body = JSON.parse(raw); } catch { /* ook platte tekst is goed */ }
   let found = [];
   if (body && typeof body === 'object') {
+    // De Opdracht stuurt twee lijsten, regel voor regel bij elkaar: datums en waarden.
+    if (typeof body.datums === 'string' && typeof body.waarden === 'string') {
+      const dates = body.datums.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
+      const values = body.waarden.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
+      if (dates.length === values.length) body.gewicht = dates.map((d, i) => d + ';' + values[i]).join('\n');
+      else return json({ ok: false, error: 'bad_lists', melding: 'Eton: de datums en waarden uit Apple Health passen niet bij elkaar.' }, 400);
+    }
     const field = body.gewicht ?? body.weight ?? body.weights;
     if (Array.isArray(field)) found = parseWeightLines(field.map(String).join('\n'));
     else if (field != null) found = parseWeightLines(field);
