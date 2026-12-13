@@ -60,7 +60,8 @@ const MAX_AUDIO = 4_000_000;        // base64-tekens, ruim een minuut spraak
 const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|health|day-\d{4}-\d{2}-\d{2})$/;
 const MAX_HEALTH = 100_000;         // tekens per bericht van de Opdracht
-const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})$/;
+const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})(\/nodig)?$/;
+const HEALTH_PAUSE = 45 * 60 * 1000;  // zo lang na een geslaagde overdracht slaat een automatische start over
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
 const FALLBACK_MODELS = /^claude-(fable-5|opus-5|sonnet-5-5)/;
 // Modellen waaruit de beheerder in de app kan kiezen.
@@ -544,6 +545,18 @@ async function handleHealthHook(request, env, token) {
   return json({ ok: true, added: out.added, changed: out.changed, melding });
 }
 
+// De Opdracht vraagt eerst of een overdracht nodig is. Antwoord "ja" of "nee", als platte tekst.
+// Met invoer=nu (de knop in Eton) altijd ja; anders nee als de vorige overdracht recent was.
+async function handleHealthNeeded(request, env, url, token) {
+  const text = body => new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  if (request.method !== 'GET') return json({ error: 'method' }, 405);
+  const uid = await accounts(env).hookUser(await sha256(token));
+  if (!uid) return text('nee');
+  if ((url.searchParams.get('invoer') || '').trim().toLowerCase() === 'nu') return text('ja');
+  const doc = await diary(env, uid).read('health');
+  return text(doc && doc.last && Date.now() - doc.last < HEALTH_PAUSE ? 'nee' : 'ja');
+}
+
 async function handleHealthLink(request, env, user) {
   const dir = accounts(env);
   if (request.method === 'GET') {
@@ -682,7 +695,7 @@ export default {
     if (path === '/api/login' && method === 'POST') return handleLogin(request, env);
     if (path === '/api/recover' && method === 'POST') return handleRecover(request, env);
     const hook = path.match(HOOK_RE);
-    if (hook) return handleHealthHook(request, env, hook[1]);
+    if (hook) return hook[2] ? handleHealthNeeded(request, env, url, hook[1]) : handleHealthHook(request, env, hook[1]);
 
     // Al het andere vraagt een geldige sessie
     const header = request.headers.get('authorization') || '';

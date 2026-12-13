@@ -2284,6 +2284,21 @@ function healthSteps() {
   return h('ol', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:8px' },
     HEALTH_STEPS.map(parts => h('li', {}, ...parts.map(x => typeof x === 'function' ? x(h) : x))));
 }
+const SHORTCUT_NAME = 'Eton Gewicht';
+const SHORTCUT_FILE = '/' + encodeURIComponent(SHORTCUT_NAME) + '.shortcut';
+const SHORTCUT_RUN = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME) + '&input=text&text=nu';
+const AUTOMATIONS = [
+  ['Elke ochtend: ', h => h('b', { text: 'Tijdstip' }), ', bijvoorbeeld 8:00, dagelijks.'],
+  ['Na het sporten: ', h => h('b', { text: 'Apple Watch-workout' }), ' → Eindigt (alleen met een Apple Watch).'],
+  ['Na het wegen: ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → Is gesloten. Voeg hier gerust ook een paar apps aan toe die je vaak opent; dan is je telefoon ontgrendeld.'],
+];
+function automationSteps() {
+  return h('div', { class: 'stackf' },
+    h('p', { class: 'small', text: 'Open de app Opdrachten → tabblad Automatisering → + . Maak er één of meer:' }),
+    h('ul', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:6px' },
+      AUTOMATIONS.map(parts => h('li', {}, ...parts.map(x => typeof x === 'function' ? x(h) : x)))),
+    h('p', { class: 'small', text: 'Kies telkens “Voer direct uit” en daarna de opdracht “' + SHORTCUT_NAME + '”. Start de opdracht vaker dan nodig? Geen probleem: binnen 45 minuten na de vorige keer stopt hij meteen.' }));
+}
 async function openHealth() {
   accountSheet('Apple Health', h('p', { class: 'muted', text: 'Laden…' }));
   let data;
@@ -2293,48 +2308,66 @@ async function openHealth() {
   const body = sheet.querySelector('.sheet-body');
   let token = '';
   const msg = h('div', { class: 'status muted', 'aria-live': 'polite' });
-  const make = async () => {
-    msg.className = 'status muted'; msg.textContent = 'Even geduld…';
-    try { token = (await api('POST', '/health-link')).token; data.active = true; data.created = Date.now(); msg.textContent = ''; paint(); }
-    catch (e) { msg.className = 'status err'; msg.textContent = authMessage(e); }
+  const say = (text, err) => { msg.className = 'status ' + (err ? 'err' : 'muted'); msg.textContent = text; };
+
+  // Eén tik: nieuwe koppellink maken, naar het klembord, en de opdracht openen.
+  // Het klembord moet binnen de tik worden beschreven; daarom een ClipboardItem met een belofte.
+  const install = async () => {
+    say('Even geduld…');
+    const made = api('POST', '/health-link').then(out => { token = out.token; return healthLink(token); });
+    let copied = false;
+    try {
+      if (window.ClipboardItem && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': made.then(t => new Blob([t], { type: 'text/plain' })) })]);
+        copied = true;
+      }
+    } catch (e) { /* hieronder nog een poging */ }
+    try { await made; } catch (e) { say(authMessage(e), true); return; }
+    if (!copied) { try { await navigator.clipboard.writeText(healthLink(token)); copied = true; } catch (e) {} }
+    data.active = true; data.created = Date.now();
+    paint();
+    say(copied
+      ? 'Je koppellink staat op je klembord. Tik in Opdrachten op “Voeg opdracht toe” en plak de link als erom wordt gevraagd.'
+      : 'Kopieer de link hierboven en plak hem als Opdrachten erom vraagt.');
+    location.href = SHORTCUT_FILE;
   };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(healthLink(token)); msg.className = 'status muted'; msg.textContent = 'Link gekopieerd. Plak hem in stap 6 hieronder.'; }
-    catch (e) { msg.className = 'status err'; msg.textContent = 'Kopiëren lukte niet. Houd je vinger op de link en kies Kopieer.'; }
-  };
+  const runNow = () => { location.href = SHORTCUT_RUN; };
+
   const paint = () => {
     const parts = [];
+    const last = data.latest
+      ? 'Laatste weging ontvangen: ' + fmt1(data.latest.kg) + ' kg op ' + DF_DM.format(fromKey(data.latest.d)) + '.'
+      : data.active ? 'Er is nog geen weging binnengekomen.' : '';
+    parts.push(h('section', { class: 'stackf' },
+      h('p', { class: 'small', text: 'Eton kan als web-app niet zelf in Apple Health kijken. De opdracht “' + SHORTCUT_NAME + '” op je iPhone kan dat wel: die pakt je wegingen van de afgelopen 30 dagen en stuurt ze naar Eton. Per dag telt de eerste weging.' }),
+      last ? h('p', { class: 'small', text: last }) : null,
+      h('div', { class: 'chips' },
+        data.active
+          ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Opnieuw op iPhone zetten'), 'Oude link vervalt. Zeker?', install)
+          : h('button', { type: 'button', class: 'btn sm', onclick: install }, 'Zet op iPhone'),
+        data.active ? h('button', { type: 'button', class: 'btn sm ghost', onclick: runNow }, 'Nu ophalen') : null)));
     if (token) {
       parts.push(h('section', { class: 'stackf' },
-        h('h3', { text: 'Je koppellink' }),
-        h('p', { class: 'small muted', text: 'Deze link zie je maar één keer. Kopieer hem nu en plak hem in de Opdracht. Deel hem met niemand: met de link kan iemand gewichten in jouw dagboek zetten.' }),
-        h('div', { class: 'copybox', text: healthLink(token) }),
-        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Link kopiëren'))));
-    } else if (data.active) {
-      const last = data.latest
-        ? 'Laatste weging ontvangen: ' + fmt1(data.latest.kg) + ' kg op ' + DF_DM.format(fromKey(data.latest.d)) + '.'
-        : 'Er is nog geen weging binnengekomen.';
-      parts.push(h('section', { class: 'stackf' },
-        h('h3', { text: 'Gekoppeld' }),
-        h('p', { class: 'small', text: last }),
-        h('p', { class: 'small muted', text: 'Link kwijt of een nieuwe telefoon? Maak een nieuwe link; de oude werkt dan niet meer.' }),
-        h('div', { class: 'chips' },
-          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Nieuwe link maken'), 'Oude link vervalt. Zeker?', make),
-          armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', async () => {
-            try { await api('DELETE', '/health-link'); data.active = false; token = ''; msg.className = 'status muted'; msg.textContent = 'Koppeling verbroken. Je gewichten blijven staan.'; paint(); }
-            catch (e) { msg.className = 'status err'; msg.textContent = authMessage(e); }
-          }))));
-    } else {
-      parts.push(h('section', { class: 'stackf' },
-        h('p', { class: 'small', text: 'Eton kan als web-app niet zelf in Apple Health kijken. Een Opdracht op je iPhone kan dat wel: die pakt je wegingen van de afgelopen week en stuurt ze naar Eton. Wegingen die Eton al heeft, worden overgeslagen; per dag telt de eerste weging.' }),
-        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: make }, 'Koppellink maken'))));
+        h('p', { class: 'small muted', text: 'Je koppellink (deel hem met niemand):' }),
+        h('div', { class: 'copybox', text: healthLink(token) })));
     }
     parts.push(msg);
     parts.push(h('section', { class: 'stackf' },
-      h('h3', { text: 'De Opdracht maken' }),
-      h('p', { class: 'small muted', text: 'Eenmalig, een paar minuten werk op je iPhone.' }),
-      healthSteps(),
-      h('p', { class: 'small muted', text: 'Let op: Apple Health is op slot zolang je iPhone vergrendeld is. Een automatisering op een vast tijdstip werkt daarom alleen als je telefoon dan ontgrendeld is. Gebruik je liever de app Health Auto Export? Plak dezelfde link dan bij een REST API-automatisering met formaat JSON.' })));
+      h('h3', { text: 'Daarna één keer' }),
+      h('p', { class: 'small', text: 'Start de opdracht één keer met “Nu ophalen” en geef toestemming voor Gezondheid en voor het versturen naar Eton (kies “Sta altijd toe”). Zet dan een paar automatiseringen aan, zodat hij vanzelf draait:' }),
+      automationSteps(),
+      h('p', { class: 'small muted', text: 'Apple Health is op slot zolang je iPhone vergrendeld is. Een automatisering die dan draait, slaat over; de volgende keer kijkt de opdracht 30 dagen terug en haalt alles in.' })));
+    if (data.active) {
+      parts.push(h('div', { class: 'chips' },
+        armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', async () => {
+          try { await api('DELETE', '/health-link'); data.active = false; token = ''; paint(); say('Koppeling verbroken. Je gewichten blijven staan.'); }
+          catch (e) { say(authMessage(e), true); }
+        })));
+    }
+    parts.push(h('details', { class: 'small' },
+      h('summary', { text: 'Liever zelf bouwen, of Health Auto Export?' }),
+      h('div', { class: 'stackf', style: 'margin-top:8px' }, healthSteps(),
+        h('p', { class: 'small muted', text: 'Met de app Health Auto Export: maak een REST API-automatisering met je koppellink, kies alleen Gewicht en formaat JSON.' }))));
     body.replaceChildren(...parts);
   };
   paint();
