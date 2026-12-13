@@ -68,7 +68,13 @@ iPhone je wegingen naar Eton.
   Export worden begrepen. Per dag telt de eerste weging.
 - De server bewaart de wegingen apart (`health`); de app neemt bij het openen alleen nieuwe of
   gewijzigde wegingen over in je gewichtslijst. Een weging die je in de app wist, komt niet terug.
-- De stappen om de Opdracht te maken staan in de app zelf.
+- **Zet op iPhone** maakt een nieuwe koppellink, zet die op het klembord en opent de ondertekende
+  Opdracht `public/Eton Gewicht.shortcut`. Bij het toevoegen vraagt iOS om de link (importvraag).
+- De Opdracht vraagt eerst `GET /api/health/<link>/nodig`: binnen 45 minuten na de vorige overdracht
+  is het antwoord `nee`, behalve met invoer `nu` (de knop **Nu ophalen** in Eton). Zo kunnen
+  automatiseringen (ochtend, na een training, bij het openen van apps) hem vaak starten.
+- De Opdracht wordt gemaakt met `opdracht/maak-opdracht.py` en moet op een Mac worden ondertekend
+  met `shortcuts sign` (zie het script). Na een wijziging: opnieuw maken, ondertekenen en committen.
 
 #### Online zetten
 
