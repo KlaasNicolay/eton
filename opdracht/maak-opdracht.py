@@ -3,10 +3,9 @@
 
 De Opdracht:
 1. vraagt bij installatie om je koppellink uit Eton (importvraag);
-2. vraagt Eton of een overdracht nodig is (45 minuten pauze, behalve met invoer "nu");
-3. zoekt je wegingen van de laatste 30 dagen in Apple Health, oudste eerst;
-4. stuurt de datums en de waarden als twee lijsten naar je koppellink;
-5. toont het antwoord van Eton als je hem met de knop in Eton startte.
+2. zoekt je wegingen van de laatste 30 dagen in Apple Health, oudste eerst;
+3. stuurt de datums en de waarden als twee lijsten naar je koppellink, met de invoer erbij;
+4. toont het antwoord van Eton als Eton een melding terugstuurt (alleen bij invoer "nu").
 
 Ondertekenen kan alleen op een Mac:
   python3 opdracht/maak-opdracht.py opdracht/eton-gewicht.plist
@@ -72,21 +71,6 @@ link_id = uid()
 act('is.workflow.actions.gettext', {'UUID': link_id, 'WFTextActionText': ''})
 act('is.workflow.actions.setvariable', {'WFVariableName': 'Koppellink', 'WFInput': attach(out(link_id, 'Text'))})
 
-# 1. Is een overdracht nodig?
-need_id = uid()
-act('is.workflow.actions.downloadurl', {
-    'UUID': need_id, 'WFHTTPMethod': 'GET',
-    'WFURL': text(var('Koppellink'), '/nodig?invoer=', INPUT),
-})
-g1 = uid()
-act('is.workflow.actions.conditional', {
-    'GroupingIdentifier': g1, 'WFControlFlowMode': 0,
-    'WFCondition': 99, 'WFConditionalActionString': 'nee',          # 99 = bevat
-    'WFInput': {'Type': 'Variable', 'Variable': attach(out(need_id, 'Contents of URL'))},
-})
-act('is.workflow.actions.exit', {})
-act('is.workflow.actions.conditional', {'GroupingIdentifier': g1, 'WFControlFlowMode': 2})
-
 # 2. Wegingen van de laatste 30 dagen, oudste eerst.
 #    Operator 4 = "is", 1001 = "is in de laatste" (1002 zou "is vandaag" zijn); Unit 16 = dagen.
 find_id = uid()
@@ -128,22 +112,24 @@ act('is.workflow.actions.downloadurl', {
         'Value': {'WFDictionaryFieldValueItems': [
             {'WFItemType': 0, 'WFKey': text('datums'), 'WFValue': text(prop(samples, 'Start Date', iso=True))},
             {'WFItemType': 0, 'WFKey': text('waarden'), 'WFValue': text(prop(samples, 'Value'))},
+            {'WFItemType': 0, 'WFKey': text('invoer'), 'WFValue': text('start:', INPUT)},
         ]},
         'WFSerializationType': 'WFDictionaryFieldValue',
     },
 })
 
-# 5. Alleen bij de knop in Eton (invoer "nu") een seintje met het antwoord.
-g3 = uid()
-act('is.workflow.actions.conditional', {
-    'GroupingIdentifier': g3, 'WFControlFlowMode': 0,
-    'WFCondition': 99, 'WFConditionalActionString': 'nu',
-    'WFInput': {'Type': 'Variable', 'Variable': attach(INPUT)},
-})
+# 5. Eton stuurt alleen een 'melding' terug als de invoer "nu" was (de knop in Eton).
+#    Bewust alleen voorwaarden "heeft (g)een waarde": een Als met "bevat" kwam op de iPhone
+#    zonder vergelijkingstekst aan en gaf "Kies een waarde voor elke parameter in deze taak".
 msg_id = uid()
 act('is.workflow.actions.getvalueforkey', {
     'UUID': msg_id, 'WFGetDictionaryValueType': 'Value', 'WFDictionaryKey': 'melding',
     'WFInput': attach(out(send_id, 'Contents of URL')),
+})
+g3 = uid()
+act('is.workflow.actions.conditional', {
+    'GroupingIdentifier': g3, 'WFControlFlowMode': 0, 'WFCondition': 100,      # 100 = heeft een waarde
+    'WFInput': {'Type': 'Variable', 'Variable': attach(out(msg_id, 'Dictionary Value'))},
 })
 act('is.workflow.actions.notification', {
     'WFNotificationActionTitle': 'Eton',

@@ -70,9 +70,11 @@ iPhone je wegingen naar Eton.
   gewijzigde wegingen over in je gewichtslijst. Een weging die je in de app wist, komt niet terug.
 - **Zet op iPhone** maakt een nieuwe koppellink, zet die op het klembord en opent de ondertekende
   Opdracht `public/Eton Gewicht.shortcut`. Bij het toevoegen vraagt iOS om de link (importvraag).
-- De Opdracht vraagt eerst `GET /api/health/<link>/nodig`: binnen 45 minuten na de vorige overdracht
-  is het antwoord `nee`, behalve met invoer `nu` (de knop **Nu ophalen** in Eton). Zo kunnen
-  automatiseringen (ochtend, na een training, bij het openen van apps) hem vaak starten.
+- De Opdracht stuurt zijn invoer mee (`invoer`). Alleen bij `nu` (de knop **Nu ophalen** in Eton)
+  stuurt de server een `melding` terug, en alleen dan toont de Opdracht een melding. Automatiseringen
+  (ochtend, na een training, bij het openen van apps) mogen hem dus vaak starten: dat blijft stil.
+  De Opdracht gebruikt bewust alleen voorwaarden "heeft (g)een waarde"; een vergelijking met tekst
+  ("bevat") kwam op de iPhone leeg aan.
 - De Opdracht wordt gemaakt met `opdracht/maak-opdracht.py` en moet op een Mac worden ondertekend
   met `shortcuts sign` (zie het script). Na een wijziging: opnieuw maken, ondertekenen en committen.
 

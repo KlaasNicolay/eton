@@ -543,13 +543,17 @@ async function handleHealthHook(request, env, token) {
     else found = parseAutoExport(body);
   } else found = parseWeightLines(raw);
   const weights = cleanWeights(found);
-  if (!weights.length) return json({ ok: true, added: 0, changed: 0, melding: 'Geen gewicht gevonden om over te nemen.' });
+  // De Opdracht stuurt 'invoer' mee: alleen bij "nu" (de knop in Eton) hoort er een melding terug.
+  // Zonder melding blijft de Opdracht stil; zo heeft hij zelf geen tekstvergelijking nodig.
+  const quiet = body && typeof body.invoer === 'string' && !/nu/i.test(body.invoer);
+  const say = o => { if (quiet) delete o.melding; return json(o); };
+  if (!weights.length) return say({ ok: true, added: 0, changed: 0, melding: 'Geen gewicht gevonden om over te nemen.' });
   const out = await diary(env, uid).importWeights(weights);
   const fmtKg = kg => String(kg).replace('.', ',');
   const melding = out.added || out.changed
     ? 'Eton: ' + (out.added + out.changed) + (out.added + out.changed === 1 ? ' weging' : ' wegingen') + ' overgenomen. Laatste: ' + fmtKg(out.latest.kg) + ' kg.'
     : 'Eton is al bij. Laatste: ' + fmtKg(out.latest.kg) + ' kg.';
-  return json({ ok: true, added: out.added, changed: out.changed, melding });
+  return say({ ok: true, added: out.added, changed: out.changed, melding });
 }
 
 // De Opdracht vraagt eerst of een overdracht nodig is. Antwoord "ja" of "nee", als platte tekst.
