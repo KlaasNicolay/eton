@@ -50,6 +50,12 @@ const SCHEMAS = {
     required: ['items'],
     additionalProperties: false,
   },
+  week: {
+    type: 'object',
+    properties: { samenvatting: { type: 'string' }, tip: { type: 'string' } },
+    required: ['samenvatting', 'tip'],
+    additionalProperties: false,
+  },
 };
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
