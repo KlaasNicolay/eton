@@ -39,7 +39,7 @@ logt in met een eigen account en heeft een eigen dagboek.
 | Onderdeel | Bestand | Wat het doet |
 |-----------|---------|--------------|
 | App | `public/` | de pagina, het app-icoon, `manifest.webmanifest` en `sw.js` (opent ook zonder internet) |
-| Server | `src/worker.js` | accounts, de vraag aan Claude, uitschrijven van opnames, gewicht uit Apple Health en de opslag |
+| Server | `src/worker.js` | accounts, de vraag aan Claude, uitschrijven van opnames, gegevens uit Apple Health en de opslag |
 | Accounts | Durable Object `Accounts` | gebruikers, sessies, de uitnodigingscode en de Claude-sleutel |
 | Dagboek | Durable Object `Store` | per gebruiker één eigen dagboek |
 | Spraak | Workers AI (Whisper) | zet wat je inspreekt om in tekst; draait bij Cloudflare, zonder extra sleutel |
@@ -59,17 +59,30 @@ logt in met een eigen account en heeft een eigen dagboek.
 
 #### Apple Health
 
-Een web-app kan niet zelf in Apple Health kijken. Daarom stuurt een Opdracht (Shortcuts) op de
-iPhone je wegingen naar Eton.
+Een web-app kan niet zelf in Apple Health kijken. Daarom stuurt de iPhone-app **Health Auto Export**
+de gegevens rechtstreeks naar Eton. Dat is dezelfde aanpak als in Health-Dashboard, maar zonder
+Google Drive ertussen, omdat Eton een eigen server heeft.
 
 - Onder **Doelen → Apple Health** maak je een eigen **koppellink**. Die zie je één keer; de server
   bewaart alleen een hash. Een nieuwe link maakt de oude ongeldig.
-- De Opdracht stuurt met `POST` naar die link een JSON-veld `gewicht` met één regel per weging,
-  zoals `2026-12-12;82,3`. Ook andere datumnotaties en het JSON-formaat van de app Health Auto
-  Export worden begrepen. Per dag telt de eerste weging.
+- In Health Auto Export maak je twee automatiseringen met bestemming REST API en die link als URL:
+  *Health Metrics* (gewicht, stappen, actieve energie; samengevat per dag) en *Workouts*. Formaat
+  JSON, Export Version 2, periode een week, Batch Requests uit.
+- `src/health-parser.js` rekent het bestand om (kJ naar kcal, pond naar kilo, mijl naar km). Per dag
+  telt de bron met de meeste stappen, zodat iPhone en Watch niet worden opgeteld. Alleen gewicht,
+  stappen, actieve energie, beweegminuten en trainingen worden bewaard; de rest wordt genegeerd.
+- Samenvoegen: per veld wint de nieuwe waarde, en trainingen worden vervangen binnen de periode van
+  het bestand. Hetzelfde bestand twee keer sturen verandert dus niets.
+- Beweging staat onder **Voortgang** en telt niet mee in het caloriedoel, want dat rekent al met
+  je activiteitsniveau.
+
+De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewicht:
+
+- De Opdracht stuurt met `POST` naar de koppellink een JSON-veld `gewicht` met één regel per weging,
+  zoals `2026-12-12;82,3`. Ook andere datumnotaties worden begrepen. Per dag telt de eerste weging.
 - De server bewaart de wegingen apart (`health`); de app neemt bij het openen alleen nieuwe of
   gewijzigde wegingen over in je gewichtslijst. Een weging die je in de app wist, komt niet terug.
-- **Zet op iPhone** maakt een nieuwe koppellink, zet die op het klembord en opent de ondertekende
+- **Opdracht op iPhone zetten** maakt een nieuwe koppellink, zet die op het klembord en opent de ondertekende
   Opdracht `public/Eton Gewicht.shortcut`. Bij het toevoegen vraagt iOS om de link (importvraag).
 - De Opdracht stuurt zijn invoer mee (`invoer`). Alleen bij `nu` (de knop **Nu ophalen** in Eton)
   stuurt de server een `melding` terug, en alleen dan toont de Opdracht een melding. Automatiseringen
@@ -109,6 +122,10 @@ dat gaat voor op de sleutel uit de app.
 
 ```bash
 npm run dev
+```
+
+```bash
+npm test        # het omrekenen van Health Auto Export
 ```
 
 ## Rekenregels
