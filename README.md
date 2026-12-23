@@ -10,8 +10,9 @@ kunt eten en houdt je gewicht en weekvoortgang bij.
   ideeën voor wat er nog past.
 - **Invoer**: inspreken, typen of een foto van je bord, eventueel met een toelichting
   zoals "de helft opgegeten". Je controleert de schatting voordat die in je dagboek komt.
-- **Voortgang**: calorieën van de laatste 7 dagen, macroverdeling tegenover je doel en
-  je gewichtsverloop.
+- **Voortgang**: een weekreview (wat je gewicht volgens je calorieën had moeten doen en wat
+  het echt deed), calorieën van de laatste 7 dagen, macroverdeling tegenover je doel en je
+  gewicht met een rustige trendlijn.
 - **Doelen**: gewicht, doelgewicht en tempo, een berekend of eigen caloriedoel en een
   eigen macroverdeling.
 
@@ -115,3 +116,13 @@ npm run dev
 Het caloriedoel volgt de formule van Mifflin-St Jeor maal je activiteitsniveau, met
 1.100 kcal per dag voor elke kilo per week. Voedingswaarden zijn schattingen en geen
 medisch advies.
+
+De **weekreview** loopt van maandag tot en met zondag:
+
+- *Verwacht* = (gemiddeld gelogd − geschat verbruik) × 7 / 7.700. Dagen zonder invoer krijgen het
+  gemiddelde van de andere dagen; onder de 4 gelogde dagen rekent Eton niets uit.
+- *Echt* = de verandering van de trendlijn, niet van losse wegingen. De trendlijn is een lokale
+  gewogen regressie en kan in de laatste dagen nog iets verschuiven als er wegingen bijkomen.
+- Een verschil onder 0,25 kg geldt als ruis. Pas als het twee weken op rij dezelfde kant op wijst
+  (met minstens 3 wegingen per week) noemt Eton mogelijke oorzaken.
+- Een tip van Claude komt er alleen als je erom vraagt en telt mee voor de daglimiet.

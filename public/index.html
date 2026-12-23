@@ -247,6 +247,20 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .readout { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
 .readout b { font-variant-numeric: tabular-nums; }
 
+/* Weekreview */
+.versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.versus > div { background: var(--inset); border-radius: 14px; padding: 12px; min-width: 0; }
+.versus .num { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; margin: 2px 0; }
+.versus .lbl { font-size: 13px; font-weight: 600; }
+.versus .sub { font-size: 12.5px; color: var(--ink-2); display: block; }
+.review p { max-width: 60ch; }
+.weeks { margin-top: 2px; }
+.weeks > * { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 6px; width: 100%; padding: 0 8px; text-align: right; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.weeks > * > :first-child { text-align: left; }
+.weeks .head { font-size: 12.5px; color: var(--ink-2); padding-bottom: 6px; }
+.weeks button { min-height: 44px; border-top: 1px solid var(--line); }
+.weeks button[aria-pressed="true"] { background: var(--inset); font-weight: 700; }
+
 /* Macroverdeling */
 .stack-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
 .stack-row + .stack-row { margin-top: 8px; }
@@ -266,10 +280,14 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 .wchart .grid { stroke: var(--line); stroke-width: 1; }
 .wchart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .wchart .area { fill: var(--accent); opacity: .1; }
+.wchart .raw { fill: var(--ink-2); opacity: .5; }
 .wchart .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 .wchart .target { stroke: var(--ink-2); stroke-width: 1; }
 .wchart .cross { stroke: var(--ink-2); stroke-width: 1; }
 .wchart .endlabel { fill: var(--ink); font-weight: 700; font-size: 12.5px; }
+.wkey { display: flex; gap: 16px; margin-top: 4px; }
+.wkey i.trend { border-top-color: var(--accent); }
+.wkey i.raw { width: 7px; height: 7px; border: 0; border-radius: 50%; background: var(--ink-2); opacity: .6; }
 .inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .wlist { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
 .wlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-variant-numeric: tabular-nums; }
@@ -433,7 +451,7 @@ textarea.input { resize: none; line-height: 1.4; }
 
     <!-- Voortgang -->
     <section class="view" id="view-voortgang" aria-label="Voortgang" hidden>
-      <header class="pagehead"><h1>Voortgang</h1><p>Je week, je macro's en je gewicht.</p></header>
+      <header class="pagehead"><h1>Voortgang</h1><p>Je weekreview, je calorieën en je gewicht.</p></header>
       <div class="pad" id="progress-body"></div>
     </section>
 
@@ -824,13 +842,21 @@ function totals(day) {
 }
 const currentWeight = () => S.profile.weights.length ? S.profile.weights[S.profile.weights.length - 1].kg : null;
 
+// Geschat verbruik per dag bij een bepaald gewicht (Mifflin-St Jeor maal activiteit).
+function bmrFor(kg) {
+  const p = S.profile;
+  if (!(p.sex && p.age && p.height && kg)) return null;
+  return 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+}
+const KCAL_PER_KG = 7700;
+
 function goals() {
   const p = S.profile, w = currentWeight();
   const complete = !!(p.sex && p.age && p.height && w);
   const g = { complete, bmr: null, tdee: null, auto: null, dir: 0, delta: 0, limited: false, minor: false, floor: null };
   if (p.targetKg && w) g.dir = p.targetKg < w - 0.2 ? -1 : p.targetKg > w + 0.2 ? 1 : 0;
   if (complete) {
-    g.bmr = 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+    g.bmr = bmrFor(w);
     g.tdee = g.bmr * p.activity;
     g.minor = p.age < 18;
     g.delta = g.minor ? 0 : g.dir * p.pace * 1100;   // 7.700 kcal per kilo, per dag
@@ -846,7 +872,7 @@ function goals() {
   // Verwachte datum waarop het doelgewicht bereikt is.
   g.eta = null;
   if (g.tdee && g.dir && w) {
-    const perWeek = (g.kcal - g.tdee) * 7 / 7700;
+    const perWeek = (g.kcal - g.tdee) * 7 / KCAL_PER_KG;
     if (Math.sign(perWeek) === g.dir && Math.abs(perWeek) >= 0.05) {
       const weeks = Math.abs(p.targetKg - w) / Math.abs(perWeek);
       if (weeks < 520) { const d = new Date(); d.setDate(d.getDate() + Math.round(weeks * 7)); g.eta = d; g.perWeek = perWeek; }
@@ -859,6 +885,94 @@ function logWeight(kg, date) {
     p.weights = p.weights.filter(w => w.d !== date).concat({ d: date, kg: Math.round(kg * 10) / 10 })
       .sort((a, b) => a.d < b.d ? -1 : 1);
   });
+}
+
+/* ---- Gewichtstrend en weekreview ---- */
+const dayNr = k => { const [y, m, d] = k.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+
+// Rustige lijn door de wegingen: per weging een rechte lijn door de metingen eromheen, waarbij
+// metingen dichtbij zwaarder tellen. Anders dan een voortschrijdend gemiddelde loopt die niet achter.
+function weightTrend(ws) {
+  const pts = ws.map(w => ({ n: dayNr(w.d), kg: w.kg }));
+  return pts.map(p => {
+    let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const q of pts) {
+      const x = q.n - p.n;
+      if (Math.abs(x) > 21) continue;
+      const w = Math.exp(-x * x / 98);
+      sw += w; sx += w * x; sy += w * q.kg; sxx += w * x * x; sxy += w * x * q.kg;
+    }
+    const mx = sx / sw, my = sy / sw;
+    const slope = (sxy / sw - mx * my) / (sxx / sw - mx * mx + 1);   // + 1: ook stabiel bij heel weinig metingen
+    return { n: p.n, kg: my - slope * mx };
+  });
+}
+function trendAt(trend, n) {
+  const i = trend.findIndex(t => t.n >= n);
+  if (i < 0) return null;
+  if (trend[i].n === n) return trend[i].kg;
+  if (!i) return null;
+  const a = trend[i - 1], b = trend[i];
+  return a.kg + (b.kg - a.kg) * (n - a.n) / (b.n - a.n);
+}
+// Verandering volgens de trendlijn tussen twee ochtenden, of null bij te weinig wegingen.
+function trendChange(trend, from, to) {
+  const near = n => trend.some(t => Math.abs(t.n - n) <= 3);
+  if (!trend.length || !near(from) || !near(to)) return null;
+  const a = Math.max(from, trend[0].n), b = Math.min(to, trend[trend.length - 1].n);
+  if (b - a < 4) return null;
+  return (trendAt(trend, b) - trendAt(trend, a)) / (b - a) * (to - from);
+}
+
+const WEEKS_BACK = 7;          // past binnen de 60 dagen die de app ophaalt
+const NOTABLE_KG = 0.25;       // kleiner verschil valt binnen de ruis
+const signOf = v => v == null || Math.abs(v) < NOTABLE_KG ? 0 : Math.sign(v);
+
+// Per week (maandag tot en met zondag), nieuwste eerst: wat je at, wat dat met je gewicht had
+// moeten doen en wat de trendlijn echt deed. Vandaag telt niet mee, want die dag is nog niet klaar.
+function weekReviews() {
+  const today = todayKey(), ws = S.profile.weights, trend = weightTrend(ws);
+  const monday = addDays(today, -((fromKey(today).getDay() + 6) % 7));
+  const out = [];
+  for (let i = 0; i <= WEEKS_BACK; i++) {
+    const start = addDays(monday, -7 * i), from = dayNr(start);
+    const running = i === 0;
+    const len = running ? dayNr(today) - from : 7;
+    if (!len) continue;
+    const days = Array.from({ length: len }, (_, j) => {
+      const d = addDays(start, j), day = getDay(d);
+      return { d, n: day.entries.length, kcal: totals(day).kcal, dinner: day.entries.some(e => e.meal === 'diner') };
+    });
+    const logged = days.filter(x => x.n);
+    const weighed = ws.filter(w => dayNr(w.d) >= from && dayNr(w.d) < from + len).length;
+    // Het gewicht van toen: de laatste weging tot en met deze week, anders de eerste erna.
+    const then = ws.filter(w => dayNr(w.d) <= from + len).pop() || ws[0];
+    const bmr = bmrFor(then && then.kg);
+    const r = {
+      start, end: addDays(start, 6), len, running, days, weighed,
+      logged: logged.length,
+      avg: logged.length ? logged.reduce((a, x) => a + x.kcal, 0) / logged.length : null,
+      tdee: bmr && bmr * S.profile.activity,
+      noDinner: logged.filter(x => !x.dinner).length,
+      expected: null, diff: null, kcalGap: null, streak: 0,
+    };
+    // Voor dagen zonder invoer gaan we uit van het gemiddelde van de andere dagen.
+    if (r.tdee && r.logged >= Math.min(4, len) && r.logged >= 2) r.expected = (r.avg - r.tdee) * len / KCAL_PER_KG;
+    r.real = trendChange(trend, from, from + len);
+    if (!running && r.expected != null && r.real != null) {
+      r.diff = r.real - r.expected;
+      r.kcalGap = Math.abs(r.diff) * KCAL_PER_KG / 7;
+    }
+    out.push(r);
+  }
+  while (out.length && !out[out.length - 1].logged && !out[out.length - 1].weighed) out.pop();
+  // Hoeveel weken op rij wijst het verschil dezelfde kant op? Weken met weinig wegingen tellen niet mee.
+  for (let i = out.length - 1; i >= 0; i--) {
+    const s = out[i].weighed >= 3 ? signOf(out[i].diff) : 0;
+    const prev = out[i + 1];
+    out[i].streak = s ? (prev && prev.streak && signOf(prev.diff) === s ? prev.streak + 1 : 1) : 0;
+  }
+  return out;
 }
 
 /* =====================================================================
@@ -1009,6 +1123,126 @@ let weekSel = null;
 
 function chartWidth() { return Math.max(240, Math.min(560, $('#scroller').clientWidth) - 64); }
 
+const round1 = v => Math.round(v * 10) / 10 || 0;
+const signed = v => v == null ? '–' : (round1(v) > 0 ? '+' : round1(v) < 0 ? '−' : '') + fmt1(Math.abs(round1(v)));
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const weekLabel = r => {
+  const a = fromKey(r.start), b = fromKey(r.end);
+  return (a.getMonth() === b.getMonth() ? a.getDate() : DF_DM.format(a)) + ' – ' + DF_DM.format(b);
+};
+let reviewSel = null;
+const weekTips = {};           // antwoorden van Claude, per week, zolang de app open is
+
+// Waarom een week onvolledig kan zijn: dagen zonder invoer of zonder avondeten.
+function logGaps(r) {
+  const miss = r.len - r.logged, parts = [];
+  if (miss) parts.push('op ' + plural(miss, 'dag', 'dagen') + ' is niets gelogd');
+  if (r.noDinner) parts.push('op ' + plural(r.noDinner, 'dag', 'dagen') + ' staat geen diner');
+  return parts.length ? cap(parts.join(' en ')) + '.' : '';
+}
+function reviewText(r) {
+  if (r.running) return 'Deze week loopt nog. Na zondag zie je hier of je gewicht deed wat je dagboek voorspelt.';
+  if (!r.tdee) return '';
+  if (r.expected == null) return 'Er zijn te weinig dagen gelogd om te berekenen wat je mocht verwachten. Vanaf 4 dagen per week kan dat.';
+  if (r.real == null) return 'Er zijn te weinig wegingen om te zien wat je gewicht echt deed. Weeg je 3 à 4 keer per week, liefst ’s ochtends.';
+  const dir = signOf(r.diff), gaps = logGaps(r);
+  if (r.weighed < 3) return 'Je hebt je deze week ' + (r.weighed ? 'maar ' + r.weighed + ' keer' : 'niet') + ' gewogen. Het verschil is daarom onzeker; met 3 à 4 wegingen per week wordt het betrouwbaar.' + (gaps ? ' ' + gaps : '');
+  if (!dir) return 'Je gewicht deed ongeveer wat je dagboek voorspelt.' + (gaps ? ' ' + gaps : '');
+  const kcal = fmt(Math.round(r.kcalGap / 50) * 50);
+  let t = 'Je gewicht kwam ' + (dir > 0 ? 'hoger' : 'lager') + ' uit dan je dagboek doet verwachten. Dat verschil staat gelijk aan ongeveer ' + kcal + ' kcal per dag. ';
+  if (gaps) t += gaps + ' ';
+  if (r.streak >= 2) {
+    t += 'Dit is al ' + r.streak + ' weken op rij zo. ' + (dir > 0
+      ? 'Misschien mist er iets in je dagboek, of verbruik je minder dan de schatting.'
+      : 'Misschien schat Eton je eten te hoog in, of verbruik je meer dan de schatting.');
+  } else t += 'Eén week zegt nog weinig: door vocht en zout schommelt je gewicht al snel een kilo.';
+  return t;
+}
+function tipPrompt(r) {
+  const p = S.profile, w = currentWeight();
+  return [
+    'Je bent de voedingsassistent in een Nederlandse calorieën-app. Vat de week van de gebruiker samen in 2 of 3 korte zinnen, in gewone taal en met je/jij, en geef daarna één concrete, haalbare tip voor komende week.',
+    'Wees eerlijk en vriendelijk, zonder verwijten. Een verschil tussen verwacht en echt kan komen door vergeten eten, een te hoge of te lage schatting van het verbruik, of vocht. Zeg niet dat je de oorzaak zeker weet. Raad geen streng dieet, maaltijden overslaan of medisch advies aan.',
+    'Week: ' + weekLabel(r) + '. Doel: ' + (p.targetKg && w ? 'van ' + fmt1(w) + ' naar ' + fmt1(p.targetKg) + ' kg' : 'geen doelgewicht') + ', ' + fmt(goals().kcal) + ' kcal per dag.',
+    'Geschat verbruik: ' + fmt(r.tdee) + ' kcal per dag. Gemiddeld gelogd: ' + fmt(r.avg) + ' kcal per dag.',
+    'Verwachte gewichtsverandering: ' + signed(r.expected) + ' kg. Echt volgens de trendlijn: ' + signed(r.real) + ' kg (' + plural(r.weighed, 'weging', 'wegingen') + ').',
+    'Aantal weken op rij met een duidelijk verschil dezelfde kant op: ' + r.streak + '.',
+    'Per dag: ' + r.days.map(x => DF_WD.format(fromKey(x.d)).replace('.', '') + ' ' + (x.n ? fmt(x.kcal) + ' kcal' + (x.dinner ? '' : ' (geen diner gelogd)') : 'niets gelogd')).join(', ') + '.',
+    'Antwoord met alleen JSON in deze vorm:',
+    '{"samenvatting":"...","tip":"..."}',
+  ].join('\n');
+}
+async function askWeekTip(r) {
+  const slot = weekTips[r.start] = { busy: true };
+  renderProgress();
+  try {
+    const out = await askAI('week', tipPrompt(r));
+    slot.text = String(out?.samenvatting || '').trim().slice(0, 700);
+    slot.tip = String(out?.tip || '').trim().slice(0, 400);
+    if (!slot.text && !slot.tip) throw { code: 'empty' };
+  } catch (e) {
+    if (e?.code === 'need_login') { expired(); return; }
+    slot.err = ['not_configured', 'daily_limit', 'rate_limited'].includes(e?.code)
+      ? 'Claude is nu niet beschikbaar. Probeer het later opnieuw.'
+      : e?.code === 'offline' ? 'Geen verbinding. Probeer het zo opnieuw.' : 'Dat lukte niet. Probeer het opnieuw.';
+  }
+  slot.busy = false;
+  if (view === 'voortgang') renderProgress();
+}
+
+function reviewCard() {
+  const card = h('section', { class: 'card review stackf' }, h('h2', { text: 'Weekreview' }));
+  const weeks = weekReviews();
+  if (!weeks.length) {
+    card.append(h('p', { class: 'muted', text: 'Log een week je eten en weeg je een paar keer. Dan zie je hier of je gewicht doet wat je dagboek voorspelt.' }));
+    return card;
+  }
+  // Standaard de laatste week die klaar is.
+  const r = weeks.find(x => x.start === reviewSel) || weeks.find(x => !x.running) || weeks[0];
+  const text = reviewText(r);
+  card.append(
+    h('p', { class: 'muted small', text: (r.running ? 'Deze week tot nu toe' : 'Week van ' + weekLabel(r)) + ' · '
+      + (r.logged ? 'gemiddeld ' + fmt(r.avg) + ' kcal per dag, ' : '') + r.logged + ' van ' + plural(r.len, 'dag', 'dagen') + ' gelogd' }),
+    h('div', { class: 'versus' },
+      h('div', {}, h('span', { class: 'lbl', text: 'Verwacht' }),
+        h('span', { class: 'num', text: signed(r.expected) + (r.expected == null ? '' : ' kg') }),
+        h('span', { class: 'sub', text: 'op basis van je calorieën' })),
+      h('div', {}, h('span', { class: 'lbl', text: 'Echt' }),
+        h('span', { class: 'num', text: signed(r.real) + (r.real == null ? '' : ' kg') }),
+        h('span', { class: 'sub', text: 'volgens je trendlijn, ' + plural(r.weighed, 'weging', 'wegingen') }))));
+  if (!S.profile.weights.length) {
+    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan Eton rekenen.' }));
+  } else if (!r.tdee) {
+    card.append(h('p', {}, 'Eton kent je verbruik nog niet. ',
+      h('button', { type: 'button', class: 'linkbtn', onclick: () => showView('doelen') }, 'Vul je gegevens in bij Doelen'), '.'));
+  }
+  if (text) card.append(h('p', { text }));
+
+  if (r.diff != null && !aiOff) {
+    const tip = weekTips[r.start];
+    if (tip && (tip.text || tip.tip)) {
+      card.append(h('div', { class: 'note stackf', style: 'gap:6px' },
+        tip.text ? h('p', { text: tip.text }) : null,
+        tip.tip ? h('p', {}, h('b', { text: 'Tip: ' }), tip.tip) : null));
+    } else {
+      if (tip && tip.err) card.append(h('p', { class: 'status err', role: 'status', text: tip.err }));
+      card.append(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', disabled: !!(tip && tip.busy), onclick: () => askWeekTip(r) },
+        icon('spark'), tip && tip.busy ? 'Claude kijkt mee…' : 'Vraag Claude om een tip')));
+    }
+  }
+
+  card.append(h('div', { class: 'weeks' },
+    h('div', { class: 'head' }, h('span', { text: 'Week (in kg)' }), h('span', { text: 'Verwacht' }), h('span', { text: 'Echt' }), h('span', { text: 'Verschil' })),
+    weeks.map(x => {
+      const gap = x.diff == null ? null : round1(x.real) - round1(x.expected);
+      return h('button', { type: 'button', 'aria-pressed': String(x === r),
+        'aria-label': (x.running ? 'Deze week' : 'Week van ' + weekLabel(x)) + ': verwacht ' + signed(x.expected) + ', echt ' + signed(x.real) + ', verschil ' + signed(gap) + ' kilo',
+        onclick: () => { reviewSel = x.start; renderProgress(); } },
+        h('span', { text: x.running ? 'Deze week' : weekLabel(x) }), h('span', { text: signed(x.expected) }), h('span', { text: signed(x.real) }), h('span', { text: signed(gap) }));
+    })));
+  return card;
+}
+
 function renderProgress() {
   const today = todayKey(), g = goals();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
@@ -1025,6 +1259,8 @@ function renderProgress() {
     h('div', { class: 'tile' }, h('span', { class: 'num', text: logged.length ? fmt(avg) : '–' }), h('span', { text: 'kcal gemiddeld per dag' })),
     h('div', { class: 'tile' }, h('span', { class: 'num', text: String(streak) }), h('span', { text: streak === 1 ? 'dag op rij gelogd' : 'dagen op rij gelogd' })),
     h('div', { class: 'tile' }, h('span', { class: 'num', text: diff == null ? '–' : (diff > 0 ? '+' : '') + fmt1(diff) }), h('span', { text: 'kg sinds je start' }))));
+
+  kids.push(reviewCard());
 
   /* -- Week -- */
   if (!weekSel || !days.includes(weekSel)) weekSel = today;
@@ -1119,6 +1355,7 @@ function niceTicks(lo, hi) {
 
 function weightChart(ws, target) {
   const W = chartWidth(), H = 180, m = { l: 34, r: 46, t: 14, b: 24 };
+  const trend = weightTrend(ws);
   const vals = ws.map(x => x.kg).concat(target ? [target] : []);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (hi - lo < 2) { const mid = (hi + lo) / 2; lo = mid - 1; hi = mid + 1; }
@@ -1128,12 +1365,13 @@ function weightChart(ws, target) {
   if (t1 - t0 < 6 * 864e5) t1 = t0 + 6 * 864e5;
   const x = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
   const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
-  const pts = ws.map(p => ({ ...p, x: x(fromKey(p.d).getTime()), y: y(p.kg) }));
+  // y is de trendlijn, yRaw de losse weging.
+  const pts = ws.map((p, i) => ({ ...p, trend: trend[i].kg, x: x(fromKey(p.d).getTime()), y: y(trend[i].kg), yRaw: y(p.kg) }));
   const last = pts[pts.length - 1];
   const base = H - m.b;
 
   const svg = h('svg', { class: 'wchart', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img',
-    'aria-label': 'Gewichtsverloop van ' + fmt1(ws[0].kg) + ' naar ' + fmt1(last.kg) + ' kilo' });
+    'aria-label': 'Gewichtstrend van ' + fmt1(pts[0].trend) + ' naar ' + fmt1(last.trend) + ' kilo' });
   for (const tv of niceTicks(lo, hi)) {
     svg.append(h('line', { class: 'grid', x1: m.l, x2: W - m.r, y1: y(tv), y2: y(tv) }),
       h('text', { x: m.l - 6, y: y(tv) + 4, 'text-anchor': 'end' }, fmt(tv)));
@@ -1145,17 +1383,17 @@ function weightChart(ws, target) {
   const cross = h('line', { class: 'cross', y1: m.t, y2: base, visibility: 'hidden' });
   svg.append(cross);
   svg.append(h('path', { class: 'area', d: 'M' + pts[0].x + ',' + base + ' ' + pts.map(p => 'L' + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') + ' L' + last.x + ',' + base + ' Z' }));
+  for (const p of pts) svg.append(h('circle', { class: 'raw', cx: p.x, cy: p.yRaw, r: pts.length > 90 ? 2 : 3 }));
   svg.append(h('path', { class: 'line', d: pts.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') }));
-  if (pts.length <= 40) for (const p of pts.slice(0, -1)) svg.append(h('circle', { class: 'pt', cx: p.x, cy: p.y, r: 3.5 }));
   svg.append(h('circle', { class: 'pt', cx: last.x, cy: last.y, r: 5 }));
-  svg.append(h('text', { class: 'endlabel', x: last.x + 9, y: last.y + 4 }, fmt1(last.kg)));
+  svg.append(h('text', { class: 'endlabel', x: last.x + 9, y: last.y + 4 }, fmt1(last.trend)));
   svg.append(h('text', { x: m.l, y: H - 6 }, DF_DM.format(fromKey(ws[0].d))));
   svg.append(h('text', { x: x(t1), y: H - 6, 'text-anchor': 'end' }, DF_DM.format(new Date(t1))));
   const hot = h('circle', { class: 'pt', r: 6, visibility: 'hidden' });
   svg.append(hot);
 
   const read = h('p', { class: 'small muted', style: 'margin-top:6px' });
-  const show = p => { read.replaceChildren(h('b', { style: 'color:var(--ink)', text: fmt1(p.kg) + ' kg' }), ' · ' + dateLabel(p.d).toLowerCase()); };
+  const show = p => { read.replaceChildren(h('b', { style: 'color:var(--ink)', text: 'Trend ' + fmt1(p.trend) + ' kg' }), ' · gewogen ' + fmt1(p.kg) + ' kg · ' + dateLabel(p.d).toLowerCase()); };
   show(last);
   const move = ev => {
     const r = svg.getBoundingClientRect();
@@ -1169,7 +1407,10 @@ function weightChart(ws, target) {
   svg.addEventListener('pointermove', move);
   svg.addEventListener('pointerdown', move);
   svg.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hot.setAttribute('visibility', 'hidden'); show(last); });
-  return h('div', {}, svg, read);
+  return h('div', {}, svg,
+    h('div', { class: 'wkey' },
+      h('span', { class: 'key' }, h('i', { class: 'trend' }), 'trendlijn'),
+      h('span', { class: 'key' }, h('i', { class: 'raw' }), 'losse weging')), read);
 }
 
 /* =====================================================================
@@ -1398,7 +1639,7 @@ function getSample() {
   return samplePromise;
 }
 
-// Eén ingang voor beide omgevingen. task is 'parse' of 'ideas'; o.photo is een Blob.
+// Eén ingang voor beide omgevingen. task is 'parse', 'ideas' of 'week'; o.photo is een Blob.
 async function askAI(task, prompt, o = {}) {
   if (IN_CLAUDE) {
     const sample = await getSample();
