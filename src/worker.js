@@ -5,7 +5,8 @@
 // - /api/transcribe  schrijft een ingesproken opname uit (Whisper via Workers AI)
 // - /api/store       bewaart het dagboek van de ingelogde gebruiker
 // - /api/admin       voor de beheerder: Claude-sleutel, uitnodigingslink en leden
-// - /api/health      gewicht uit Apple Health, via een Opdracht op de iPhone met een eigen koppellink
+// - /api/health      gewicht en beweging uit Apple Health, via de iPhone-app Health Auto Export of een
+//                    Opdracht, met een eigen koppellink
 // - al het andere komt uit de map public (de app zelf)
 //
 // Het eerste account wordt de beheerder. Daarna kan alleen iemand met de uitnodigingscode
@@ -13,6 +14,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
+import { isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
 
 const MEALS = ['ontbijt', 'lunch', 'diner', 'snack'];
 
@@ -65,7 +67,7 @@ const MAX_DOC = 250_000;            // tekens per opgeslagen document
 const MAX_AUDIO = 4_000_000;        // base64-tekens, ruim een minuut spraak
 const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|health|day-\d{4}-\d{2}-\d{2})$/;
-const MAX_HEALTH = 100_000;         // tekens per bericht van de Opdracht
+const MAX_HEALTH = 2_000_000;       // tekens per bericht; een week met dagtotalen blijft hier ver onder
 const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})(\/nodig)?$/;
 const HEALTH_PAUSE = 45 * 60 * 1000;  // zo lang na een geslaagde overdracht slaat een automatische start over
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
@@ -421,9 +423,10 @@ export class Store extends DurableObject {
   }
   // Wegingen uit Apple Health. Een weging die al zo bekend is, krijgt geen nieuwe tijd,
   // zodat de app hem niet opnieuw overneemt (ook niet als je hem in de app hebt gewist).
-  async importWeights(list) {
+  // `moves` is er alleen bij Health Auto Export: dagtotalen en trainingen.
+  async importHealth(list, moves) {
     const now = Date.now();
-    const doc = (await this.ctx.storage.get('health')) || { weights: [] };
+    const doc = { weights: [], ...(await this.ctx.storage.get('health')) };
     const byDate = new Map(doc.weights.map(w => [w.d, w]));
     let added = 0, changed = 0;
     for (const { d, kg } of list) {
@@ -433,7 +436,13 @@ export class Store extends DurableObject {
       byDate.set(d, { d, kg, t: now });
     }
     const weights = [...byDate.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-400);
-    await this.ctx.storage.put('health', { u: now, last: now, weights });
+    const next = { ...doc, u: now, weights };
+    if (moves) {
+      next.days = mergeDays(doc.days, moves.days);
+      next.workouts = mergeWorkouts(doc.workouts, moves.workouts);
+      next.auto = now;
+    } else next.last = now;      // hiermee bepaalt de Opdracht of hij even kan overslaan
+    await this.ctx.storage.put('health', next);
     return { added, changed, latest: weights.length ? weights[weights.length - 1] : null };
   }
 }
@@ -451,8 +460,8 @@ async function handleStore(request, env, url, user) {
   }
   if (!KEY_RE.test(key)) return json({ error: 'bad_key' }, 400);
   if (request.method === 'GET') return json({ doc: await mine.read(key) });
-  if (key === 'health') return json({ error: 'method' }, 405);    // alleen de Opdracht schrijft hier
   if (request.method === 'DELETE') { await mine.remove(key); return json({ ok: true }); }
+  if (key === 'health') return json({ error: 'method' }, 405);    // alleen de koppeling schrijft hier
   if (request.method === 'PUT') {
     const raw = await request.text();
     if (raw.length > MAX_DOC) return json({ error: 'too_large' }, 413);
@@ -466,7 +475,7 @@ async function handleStore(request, env, url, user) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Apple Health: de Opdracht op de iPhone stuurt wegingen naar Eton    */
+/* Apple Health: Health Auto Export of de Opdracht stuurt gegevens     */
 /* ------------------------------------------------------------------ */
 
 const MONTHS = { jan: 1, feb: 2, mrt: 3, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
@@ -502,28 +511,13 @@ function parseWeightLines(text) {
   }
   return out;
 }
-// Het formaat van de app Health Auto Export, als iemand die liever gebruikt.
-function parseAutoExport(body) {
-  const metrics = body?.data?.metrics;
-  if (!Array.isArray(metrics)) return [];
-  const out = [];
-  for (const m of metrics) {
-    if (!m || !/weight|body_mass/i.test(m.name || '') || /lean/i.test(m.name || '')) continue;
-    const toKg = /lb/i.test(m.units || '') ? 0.45359237 : 1;
-    for (const p of Array.isArray(m.data) ? m.data : []) {
-      const date = typeof p?.date === 'string' ? findDate(p.date) : null;
-      if (date && date.key && typeof p.qty === 'number') out.push({ d: date.key, kg: p.qty * toKg });
-    }
-  }
-  return out;
-}
-function cleanWeights(list) {
+function cleanWeights(list, keep = 60) {
   const byDate = new Map();
   for (const { d, kg } of list) {
     if (!Number.isFinite(kg) || kg < 30 || kg > 300) continue;
     if (!byDate.has(d)) byDate.set(d, Math.round(kg * 10) / 10);   // per dag telt de eerste: de ochtendweging
   }
-  return [...byDate].map(([d, kg]) => ({ d, kg })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-60);
+  return [...byDate].map(([d, kg]) => ({ d, kg })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-keep);
 }
 
 async function handleHealthHook(request, env, token) {
@@ -531,9 +525,15 @@ async function handleHealthHook(request, env, token) {
   const uid = await accounts(env).hookUser(await sha256(token));
   if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Eton bij Doelen.' }, 403);
   const raw = await request.text();
-  if (raw.length > MAX_HEALTH) return json({ error: 'too_large' }, 413);
+  if (raw.length > MAX_HEALTH) return json({ error: 'too_large', melding: 'Te veel gegevens in één keer. Zet Summarize Data aan en Include Route Data uit, of kies een kortere periode.' }, 413);
   let body = null;
   try { body = JSON.parse(raw); } catch { /* ook platte tekst is goed */ }
+  if (isAutoExport(body)) {
+    const { weights, days, workouts } = parseAutoExport(body);
+    const list = cleanWeights(weights, 400);
+    const out = await diary(env, uid).importHealth(list, { days, workouts });
+    return json({ ok: true, wegingen: list.length, dagen: Object.keys(days).length, trainingen: workouts.length, added: out.added, changed: out.changed });
+  }
   let found = [];
   if (body && typeof body === 'object') {
     // De Opdracht stuurt twee lijsten, regel voor regel bij elkaar: datums en waarden.
@@ -546,7 +546,6 @@ async function handleHealthHook(request, env, token) {
     const field = body.gewicht ?? body.weight ?? body.weights;
     if (Array.isArray(field)) found = parseWeightLines(field.map(String).join('\n'));
     else if (field != null) found = parseWeightLines(field);
-    else found = parseAutoExport(body);
   } else found = parseWeightLines(raw);
   const weights = cleanWeights(found);
   // De Opdracht stuurt 'invoer' mee: alleen bij "nu" (de knop in Eton) hoort er een melding terug.
@@ -554,7 +553,7 @@ async function handleHealthHook(request, env, token) {
   const quiet = body && typeof body.invoer === 'string' && !/nu/i.test(body.invoer);
   const say = o => { if (quiet) delete o.melding; return json(o); };
   if (!weights.length) return say({ ok: true, added: 0, changed: 0, melding: 'Geen gewicht gevonden om over te nemen.' });
-  const out = await diary(env, uid).importWeights(weights);
+  const out = await diary(env, uid).importHealth(weights);
   const fmtKg = kg => String(kg).replace('.', ',');
   const melding = out.added || out.changed
     ? 'Eton: ' + (out.added + out.changed) + (out.added + out.changed === 1 ? ' weging' : ' wegingen') + ' overgenomen. Laatste: ' + fmtKg(out.latest.kg) + ' kg.'
@@ -579,8 +578,13 @@ async function handleHealthLink(request, env, user) {
   if (request.method === 'GET') {
     const out = await dir.hookStatus(user.id);
     const doc = await diary(env, user.id).read('health');
-    const latest = doc && doc.weights.length ? doc.weights[doc.weights.length - 1] : null;
-    return json({ ...out, last: (doc && doc.last) || null, latest });
+    const latest = doc && doc.weights?.length ? doc.weights[doc.weights.length - 1] : null;
+    const days = Object.keys(doc?.days || {}), workouts = doc?.workouts || [];
+    return json({
+      ...out, last: doc?.last || null, auto: doc?.auto || null, latest,
+      lastDay: days.length ? { d: days[days.length - 1], ...doc.days[days[days.length - 1]] } : null,
+      lastWorkout: workouts[workouts.length - 1] || null,
+    });
   }
   if (request.method === 'POST') return reply(await dir.hookCreate(user.id), 401);
   if (request.method === 'DELETE') return reply(await dir.hookRevoke(user.id), 401);
