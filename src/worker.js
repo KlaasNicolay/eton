@@ -67,8 +67,9 @@ const MAX_DOC = 250_000;            // tekens per opgeslagen document
 const MAX_AUDIO = 4_000_000;        // base64-tekens, ruim een minuut spraak
 const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|health|day-\d{4}-\d{2}-\d{2})$/;
-const MAX_HEALTH = 2_000_000;       // tekens per bericht; een week met dagtotalen blijft hier ver onder
-const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})(\/nodig)?$/;
+const MAX_HEALTH = 10_000_000;      // tekens per bericht; ook een jaar aan dagtotalen past hierin
+const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})(\/nodig)?(?:\/|%20)*$/;
+const HOOK_ADDRESS = /^\/api\/health(?:\/|%20)*$/;   // vast adres, met de sleutel in de header Authorization
 const HEALTH_PAUSE = 45 * 60 * 1000;  // zo lang na een geslaagde overdracht slaat een automatische start over
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
 const FALLBACK_MODELS = /^claude-(fable-5|opus-5|sonnet-5-5)/;
@@ -520,10 +521,11 @@ function cleanWeights(list, keep = 60) {
   return [...byDate].map(([d, kg]) => ({ d, kg })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-keep);
 }
 
-async function handleHealthHook(request, env, token) {
+// Bij het vaste adres zit de sleutel in de header, bij een koppellink in het adres zelf.
+async function handleHealthHook(request, env, token, badKey = 403) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const uid = await accounts(env).hookUser(await sha256(token));
-  if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Eton bij Doelen.' }, 403);
+  if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Eton bij Doelen.' }, badKey);
   const raw = await request.text();
   if (raw.length > MAX_HEALTH) return json({ error: 'too_large', melding: 'Te veel gegevens in één keer. Zet Summarize Data aan en Include Route Data uit, of kies een kortere periode.' }, 413);
   let body = null;
@@ -717,6 +719,11 @@ export default {
     if (path === '/api/recover' && method === 'POST') return handleRecover(request, env);
     const hook = path.match(HOOK_RE);
     if (hook) return hook[2] ? handleHealthNeeded(request, env, url, hook[1]) : handleHealthHook(request, env, hook[1]);
+
+    if (HOOK_ADDRESS.test(path)) {
+      const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+      return handleHealthHook(request, env, key.slice(0, 100), 401);
+    }
 
     // Al het andere vraagt een geldige sessie
     const header = request.headers.get('authorization') || '';
