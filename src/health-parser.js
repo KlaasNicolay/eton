@@ -1,6 +1,7 @@
 // Leest de JSON van de iPhone-app Health Auto Export en voegt die samen met wat er al is.
 // Overgenomen uit Health-Dashboard, met alleen wat Eton gebruikt: gewicht, stappen, actieve
-// energie, beweegminuten en trainingen. Slaap, hartslag per dag en HRV slaan we bewust niet op.
+// energie, rustverbruik, beweegminuten, slaap en trainingen. Hartslag, HRV en de andere
+// metingen slaan we bewust niet op.
 //
 // Datums komen letterlijk uit de tekst in het bestand, zodat een server in een andere
 // tijdzone geen dagen verschuift.
@@ -29,8 +30,8 @@ const typeOf = n => {
   return name.slice(0, 40) || 'Training';
 };
 
-// Veld per dag: st = stappen, kc = actieve kcal, ex = beweegminuten.
-const METRICS = [[/^(step_count|steps)$/, 'st'], [/^active_energy(_burned)?$/, 'kc'], [/exercise_time/, 'ex']];
+// Veld per dag: st = stappen, kc = actieve kcal, bk = rustverbruik in kcal, ex = beweegminuten.
+const METRICS = [[/^(basal|resting)_energy(_burned)?$/, 'bk'], [/^(step_count|steps)$/, 'st'], [/^active_energy(_burned)?$/, 'kc'], [/exercise_time/, 'ex']];
 // Precies deze namen: body_mass_index (BMI) en lean_body_mass zijn geen gewicht.
 const WEIGHT = /^(weight_body_mass|body_mass|weight)$/;
 
@@ -39,7 +40,47 @@ export const isAutoExport = body => {
   return !!data && typeof data === 'object' && (Array.isArray(data.metrics) || Array.isArray(data.workouts));
 };
 
-// Geeft { weights: [{ d, kg }], days: { datum: { st, kc, ex } }, workouts: [...] }.
+// Slaap in minuten per nacht: { sl, bs, be }. Een nacht hoort bij de dag waarop je wakker wordt.
+// Nachten waarvan alleen de tijd in bed bekend is, laten we weg: dat is geen slaap.
+const nextDay = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+function parseSleep(points, units) {
+  const perUnit = units === 'min' ? 1 : units === 's' ? 1 / 60 : 60;
+  const nights = {}, phases = {};
+  for (const p of points) {
+    if (!p) continue;
+    if (p.value != null && (p.startDate || p.endDate)) {      // niet samengevat: één regel per slaapfase
+      const from = String(p.startDate || ''), to = String(p.endDate || '');
+      const phase = String(p.value).toLowerCase().replace(/[^a-z]/g, '');
+      if (!isDay(from.slice(0, 10)) || !/^(asleep|unspecified|core|rem|deep)$/.test(phase)) continue;
+      const min = (timeOf(to) - timeOf(from)) / 60000;
+      if (!(min > 0) || min > 1440) continue;
+      const d = parseInt(from.slice(11, 13), 10) >= 18 ? nextDay(from.slice(0, 10)) : from.slice(0, 10);
+      const source = (phases[d] ||= {})[String(p.source || '?')] ||= { staged: 0, total: 0, from, to };
+      source.total += min;
+      if (/core|rem|deep/.test(phase)) source.staged += min;
+      if (timeOf(from) < timeOf(source.from)) source.from = from;
+      if (timeOf(to) > timeOf(source.to)) source.to = to;
+      continue;
+    }
+    const from = String(p.sleepStart || ''), to = String(p.sleepEnd || '');
+    const d = isDay(to.slice(0, 10)) ? to.slice(0, 10) : String(p.date || '').slice(0, 10);
+    const hours = k => num(p[k]) || 0;
+    const total = (hours('totalSleep') || hours('core') + hours('deep') + hours('rem') + hours('asleep')) * perUnit;
+    if (isDay(d) && total > 0) nights[d] = { total, from, to };
+  }
+  // Eén bron per nacht: die met de meeste slaapfases, anders de langste.
+  for (const [d, sources] of Object.entries(phases)) {
+    nights[d] = Object.values(sources).sort((a, b) => b.staged - a.staged || b.total - a.total)[0];
+  }
+  return Object.fromEntries(Object.entries(nights).map(([d, n]) => {
+    const night = { sl: Math.round(n.total) };
+    if (n.from.length >= 16) night.bs = n.from.slice(11, 16);
+    if (n.to.length >= 16) night.be = n.to.slice(11, 16);
+    return [d, night];
+  }));
+}
+
+// Geeft { weights: [{ d, kg }], days: { datum: { st, kc, bk, ex, sl, bs, be } }, workouts: [...] }.
 export function parseAutoExport(body) {
   const data = (body && body.data) || {};
   const days = {}, workouts = {}, weighed = [];
@@ -48,6 +89,10 @@ export function parseAutoExport(body) {
     if (!m || !Array.isArray(m.data)) continue;
     const name = String(m.name || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
     const units = String(m.units || '').toLowerCase();
+    if (name === 'sleep_analysis') {
+      for (const [d, night] of Object.entries(parseSleep(m.data, units))) Object.assign(days[d] ||= {}, night);
+      continue;
+    }
     const points = m.data.filter(p => p && isDay(String(p.date || '').slice(0, 10)));
     if (WEIGHT.test(name)) {
       for (const p of points) {
@@ -67,7 +112,7 @@ export function parseAutoExport(body) {
       if (v == null) continue;
       const bySource = sums[p.date.slice(0, 10)] ||= new Map();
       const source = merged ? 'all' : String(p.source || 'all');
-      bySource.set(source, (bySource.get(source) || 0) + (def[1] === 'kc' ? kcalOf(v, units) : v));
+      bySource.set(source, (bySource.get(source) || 0) + (def[1] === 'kc' || def[1] === 'bk' ? kcalOf(v, units) : v));
     }
     for (const [d, bySource] of Object.entries(sums)) {
       const v = Math.round(Math.max(...bySource.values()));
@@ -104,9 +149,14 @@ export function parseAutoExport(body) {
 const KEEP_DAYS = 400, KEEP_WORKOUTS = 600;
 
 // Per veld wint de nieuwe waarde; een veld dat in het nieuwe bestand ontbreekt, blijft staan.
+// Een nacht wordt altijd als geheel vervangen, zodat twee metingen niet mengen.
 export function mergeDays(old = {}, fresh = {}) {
   const all = { ...old };
-  for (const [d, day] of Object.entries(fresh)) all[d] = { ...all[d], ...day };
+  for (const [d, day] of Object.entries(fresh)) {
+    const prev = { ...all[d] };
+    if (day.sl != null) for (const k of ['sl', 'bs', 'be']) delete prev[k];
+    all[d] = { ...prev, ...day };
+  }
   return Object.fromEntries(Object.keys(all).sort().slice(-KEEP_DAYS).map(d => [d, all[d]]));
 }
 // Trainingen worden vervangen binnen de periode van het bestand. Zo verdwijnt een training

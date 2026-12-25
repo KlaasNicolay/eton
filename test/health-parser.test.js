@@ -6,17 +6,19 @@ import { isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from '../src/
 const EXAMPLE = { data: {
   metrics: [
     { name: 'step_count', units: 'count', data: [{ qty: 10411, date: '2026-12-20 00:00:00 +0100', source: 'Apple Watch|iPhone' }] },
-    { name: 'sleep_analysis', units: 'hr', data: [{ sleepStart: '2026-12-20 22:53:47 +0100', sleepEnd: '2026-12-21 06:39:12 +0100', deep: 0.86, core: 4.3 }] },
+    { name: 'sleep_analysis', units: 'hr', data: [{ sleepStart: '2026-12-20 22:53:47 +0100', sleepEnd: '2026-12-21 06:39:12 +0100', deep: 0.86, core: 4.3, rem: 1.26, awake: 0.12, inBed: 8.15 }] },
+    { name: 'active_energy', units: 'kJ', data: [{ qty: 2510.4, date: '2026-12-20 00:00:00 +0100', source: 'Apple Watch' }] },
+    { name: 'basal_energy_burned', units: 'kJ', data: [{ qty: 7112.8, date: '2026-12-20 00:00:00 +0100', source: 'Apple Watch' }] },
   ],
   workouts: [{ name: 'Outdoor Run', start: '2026-12-20 10:00:00 +0100', end: '2026-12-20 10:45:30 +0100',
     activeEnergyBurned: { qty: 1840.96, units: 'kJ' }, distance: { qty: 5.2, units: 'mi' }, avgHeartRate: { qty: 148.6, units: 'bpm' } }],
 } };
 const metric = (name, units, data) => parseAutoExport({ data: { metrics: [{ name, units, data }] } });
 
-test('het voorbeeld uit de uitleg, zonder slaap en hartslag', () => {
+test('het voorbeeld uit de uitleg, zonder slaapfases en hartslag', () => {
   assert.deepEqual(parseAutoExport(EXAMPLE), {
     weights: [],
-    days: { '2026-12-20': { st: 10411 } },
+    days: { '2026-12-20': { st: 10411, kc: 600, bk: 1700 }, '2026-12-21': { sl: 385, bs: '22:53', be: '06:39' } },
     workouts: [{ id: 'a202612201000-Hardlopen', d: '2026-12-20', t: '10:00', type: 'Hardlopen', min: 46, kcal: 440, km: 8.37 }],
   });
 });
@@ -64,4 +66,20 @@ test('samenvoegen: ontbrekend veld blijft, gewiste training verdwijnt, andere pe
   assert.deepEqual(mergeDays({ '2026-12-20': { st: 100, kc: 50 } }, { '2026-12-20': { st: 200 } }), { '2026-12-20': { st: 200, kc: 50 } });
   const w = (id, d) => ({ id, d, t: '10:00' });
   assert.deepEqual(mergeWorkouts([w('oud', '2026-12-01'), w('weg', '2026-12-19')], [w('a', '2026-12-18'), w('b', '2026-12-20')]).map(x => x.id), ['oud', 'a', 'b']);
+});
+
+test('losse slaapfases: één bron per nacht, bij de dag van wakker worden', () => {
+  const p = (value, startDate, endDate, source) => ({ value, startDate: startDate + ':00 +0100', endDate: endDate + ':00 +0100', source });
+  const out = metric('sleep_analysis', 'hr', [
+    p('In Bed', '2026-12-20 22:00', '2026-12-21 07:00', 'iPhone'), p('Asleep', '2026-12-20 22:30', '2026-12-21 07:00', 'iPhone'),
+    p('Core', '2026-12-20 23:00', '2026-12-21 02:00', 'Watch'), p('Awake', '2026-12-21 02:00', '2026-12-21 02:10', 'Watch'), p('REM', '2026-12-21 02:10', '2026-12-21 06:10', 'Watch')]);
+  assert.deepEqual(out.days, { '2026-12-21': { sl: 420, bs: '23:00', be: '06:10' } });
+});
+
+test('alleen tijd in bed is geen slaap', () => {
+  assert.deepEqual(metric('sleep_analysis', 'hr', [{ date: '2026-12-21 00:00:00 +0100', inBed: 8, inBedStart: '2026-12-20 23:00:00 +0100' }]).days, {});
+});
+
+test('een nieuwe nacht vervangt de oude als geheel', () => {
+  assert.deepEqual(mergeDays({ '2026-12-21': { st: 5, sl: 300, bs: '23:00', be: '05:00' } }, { '2026-12-21': { sl: 400 } }), { '2026-12-21': { st: 5, sl: 400 } });
 });

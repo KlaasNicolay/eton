@@ -63,22 +63,25 @@ Een web-app kan niet zelf in Apple Health kijken. Daarom stuurt de iPhone-app **
 de gegevens rechtstreeks naar Eton. Dat is dezelfde aanpak als in Health-Dashboard, maar zonder
 Google Drive ertussen, omdat Eton een eigen server heeft.
 
-- Onder **Doelen → Apple Health** maak je een eigen **koppellink**. Die zie je één keer; de server
-  bewaart alleen een hash. Een nieuwe link maakt de oude ongeldig.
-- In Health Auto Export maak je twee automatiseringen met bestemming REST API en die link als URL:
-  *Health Metrics* (gewicht, stappen, actieve energie; samengevat per dag) en *Workouts*. Formaat
-  JSON, Export Version 2, periode een week, Batch Requests uit.
+- Onder **Doelen → Apple Health** maak je een geheime **sleutel**. Die zie je één keer; de server
+  bewaart alleen een hash. Een nieuwe sleutel maakt de oude ongeldig.
+- In Health Auto Export maak je twee automatiseringen van het type REST API: *Health Metrics*
+  (samengevat per dag) en *Workouts*. Adres: `/api/health`, met de header `Authorization: Bearer
+  <sleutel>`. Formaat JSON, Export Version 2, periode Default, Batch Requests uit. Zonder geldige
+  sleutel antwoordt de server met 401.
 - `src/health-parser.js` rekent het bestand om (kJ naar kcal, pond naar kilo, mijl naar km). Per dag
-  telt de bron met de meeste stappen, zodat iPhone en Watch niet worden opgeteld. Alleen gewicht,
-  stappen, actieve energie, beweegminuten en trainingen worden bewaard; de rest wordt genegeerd.
-- Samenvoegen: per veld wint de nieuwe waarde, en trainingen worden vervangen binnen de periode van
-  het bestand. Hetzelfde bestand twee keer sturen verandert dus niets.
-- Beweging staat onder **Voortgang** en telt niet mee in het caloriedoel, want dat rekent al met
-  je activiteitsniveau.
+  telt de bron met de hoogste som, zodat iPhone en Watch niet worden opgeteld. Een nacht hoort bij de
+  dag waarop je wakker wordt. Alleen gewicht, stappen, actief verbruik, rustverbruik, beweegminuten,
+  slaap en trainingen worden bewaard; de rest wordt genegeerd.
+- Samenvoegen: per veld wint de nieuwe waarde, een nacht wordt als geheel vervangen, en trainingen
+  worden vervangen binnen de periode van het bestand. Twee keer hetzelfde sturen verandert niets.
+- Het totale verbruik (actief + rust) staat onder **Voortgang** en telt niet mee in het caloriedoel,
+  want dat rekent al met je activiteitsniveau. Calorieën van trainingen zitten al in het actieve deel.
 
 De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewicht:
 
-- De Opdracht stuurt met `POST` naar de koppellink een JSON-veld `gewicht` met één regel per weging,
+- De Opdracht heeft een **koppellink**: `/api/health/<sleutel>`, met de sleutel in het adres zelf.
+- De Opdracht stuurt met `POST` naar die link een JSON-veld `gewicht` met één regel per weging,
   zoals `2026-12-12;82,3`. Ook andere datumnotaties worden begrepen. Per dag telt de eerste weging.
 - De server bewaart de wegingen apart (`health`); de app neemt bij het openen alleen nieuwe of
   gewijzigde wegingen over in je gewichtslijst. Een weging die je in de app wist, komt niet terug.
