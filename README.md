@@ -9,21 +9,24 @@ kunt eten en houdt je gewicht en weekvoortgang bij.
 
 ## Wat erin zit
 
-- **Dagboek**: wat je nog over hebt, tegels voor macro's en water, maaltijden en
+- **Vandaag**: wat je nog over hebt, de week in ringen, tegels voor macro's en water, maaltijden en
   ideeën voor wat er nog past.
-- **Invoer**: inspreken, typen of een foto van je bord, eventueel met een toelichting
+- **De plus** in het midden van de tabbalk, op elke pagina: vaste keuzes bij de maaltijd van nu, inspreken, typen of een foto van je bord, eventueel met een toelichting
   zoals "de helft opgegeten". Je controleert de schatting voordat die in je dagboek komt.
-- **Voortgang**: een weekreview (wat je gewicht volgens je calorieën had moeten doen en wat
-  het echt deed), calorieën van de laatste 7 dagen, macroverdeling tegenover je doel en je
-  gewicht met een rustige trendlijn.
-- **Doelen**: gewicht, doelgewicht en tempo, een berekend of eigen caloriedoel en een
-  eigen macroverdeling.
+- **Trends**: je gemiddelden naast de periode ervoor (7 dagen, 30 dagen of dit jaar), twaalf weken
+  calorieën, je weekdagen en maaltijden, en je gewicht met een rustige trendlijn. De app haalt hiervoor
+  de dagen vanaf 1 januari vorig jaar op, pas als je de pagina opent.
+- **Week** (`#voortgang`): een weekreview (wat je gewicht volgens je calorieën had moeten doen en wat
+  het echt deed), calorieën van de laatste 7 dagen en je macroverdeling tegenover je doel.
+- **Profiel** (`#doelen`): gewicht, doelgewicht en tempo, een berekend of eigen caloriedoel, een
+  eigen macroverdeling, je account en je gegevens.
 
 ## Vormgeving
 
 De app volgt de stijl van het gezondheidsdashboard (`index.html` in Health-Dashboard): dezelfde
 lettertypes, kleuren, conclusiekaart, tegels en zwevende tabs. Roze (`--food`) is de hoofdkleur, net als
-op de pagina Voeding daar. Verandert de stijl van het dashboard, pas dan de variabelen bovenin
+op de pagina Voeding daar; de achtergrond en de plus zijn geel. De tabbalk heeft dezelfde opbouw als in de
+trainingsapp (`trainen.html`). Verandert de stijl van het dashboard, pas dan de variabelen bovenin
 `public/index.html` mee aan.
 
 ## Twee manieren om het te gebruiken
@@ -59,7 +62,7 @@ logt in met een eigen account en heeft een eigen dagboek.
 
 - Het **eerste account** dat wordt aangemaakt is de beheerder. Doe dat dus meteen na het
   online zetten.
-- De beheerder vult in de app de **Claude API-sleutel** in (Doelen → Beheer en
+- De beheerder vult in de app de **Claude API-sleutel** in (Profiel → Beheer en
   uitnodigen). Die geldt voor iedereen; de kosten zijn voor de beheerder.
 - Anderen maken alleen een account via de **uitnodigingslink** van de beheerder. Een
   nieuwe link maken maakt de oude ongeldig.
@@ -78,7 +81,7 @@ Een web-app kan niet zelf in Apple Health kijken. Daarom stuurt de iPhone-app **
 de gegevens rechtstreeks naar Eton. Dat is dezelfde aanpak als in Health-Dashboard, maar zonder
 Google Drive ertussen, omdat Eton een eigen server heeft.
 
-- Onder **Doelen → Apple Health** maak je een geheime **sleutel**. Die zie je één keer; de server
+- Onder **Profiel → Apple Health** maak je een geheime **sleutel**. Die zie je één keer; de server
   bewaart alleen een hash. Een nieuwe sleutel maakt de oude ongeldig.
 - In Health Auto Export is één automatisering van het type REST API genoeg: *Health Metrics*,
   samengevat per dag, met alleen gewicht en actieve energie. Rustenergie, stappen, slaap en een tweede
@@ -91,7 +94,7 @@ Google Drive ertussen, omdat Eton een eigen server heeft.
   slaap en trainingen worden bewaard; de rest wordt genegeerd.
 - Samenvoegen: per veld wint de nieuwe waarde, een nacht wordt als geheel vervangen, en trainingen
   worden vervangen binnen de periode van het bestand. Twee keer hetzelfde sturen verandert niets.
-- Het totale verbruik (actief + rust) staat onder **Voortgang** en telt niet mee in het caloriedoel,
+- Het totale verbruik (actief + rust) staat onder **Week** en telt niet mee in het caloriedoel,
   want dat rekent al met je activiteitsniveau. Calorieën van trainingen zitten al in het actieve deel.
 
 De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewicht:
@@ -132,7 +135,7 @@ De app maakt er geen nieuwe meer.
 
 #### Back-up
 
-**Doelen → Je gegevens → Back-up bewaren** maakt één JSON-bestand met alle dagen, het profiel en de
+**Profiel → Je gegevens → Back-up bewaren** maakt één JSON-bestand met alle dagen, het profiel en de
 gegevens uit Apple Health. Terugzetten vanuit de app kan nog niet.
 
 #### Online zetten
