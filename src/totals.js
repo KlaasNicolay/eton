@@ -40,5 +40,7 @@ export function dayTotals(docs, profile, health, since) {
     if (entries.length || water) days[doc.date] = { n: entries.length, kcal: Math.round(t.kcal), c: r1(t.c), p: r1(t.p), f: r1(t.f), water };
   }
   const weights = allWeights(profile, health);
-  return { days, weights: weights.filter(w => w.d >= since), goal: dayGoal(profile, weights.at(-1)?.kg) };
+  // Het doelgewicht gaat mee, zodat het dashboard en de coach hetzelfde doel aanhouden als deze app.
+  const goal = dayGoal(profile, weights.at(-1)?.kg), kg = num(profile?.targetKg);
+  return { days, weights: weights.filter(w => w.d >= since), goal: goal && kg > 0 ? { ...goal, kg } : goal };
 }
