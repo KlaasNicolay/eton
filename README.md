@@ -65,8 +65,9 @@ Google Drive ertussen, omdat Eton een eigen server heeft.
 
 - Onder **Doelen → Apple Health** maak je een geheime **sleutel**. Die zie je één keer; de server
   bewaart alleen een hash. Een nieuwe sleutel maakt de oude ongeldig.
-- In Health Auto Export maak je twee automatiseringen van het type REST API: *Health Metrics*
-  (samengevat per dag) en *Workouts*. Adres: `/api/health`, met de header `Authorization: Bearer
+- In Health Auto Export is één automatisering van het type REST API genoeg: *Health Metrics*,
+  samengevat per dag, met alleen gewicht en actieve energie. Rustenergie, stappen, slaap en een tweede
+  automatisering met *Workouts* mogen erbij, maar hoeven niet. Adres: `/api/health`, met de header `Authorization: Bearer
   <sleutel>`. Formaat JSON, Export Version 2, periode Default, Batch Requests uit. Zonder geldige
   sleutel antwoordt de server met 401.
 - `src/health-parser.js` rekent het bestand om (kJ naar kcal, pond naar kilo, mijl naar km). Per dag
