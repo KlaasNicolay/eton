@@ -346,15 +346,21 @@ async function handleLogin(request, env) {
   return reply(out, out.error === 'too_many' ? 429 : 401);
 }
 
-// De herstelcode is het geheim RECOVERY_CODE: "<verloopt op, in ms>.<willekeurige tekens>".
+// Twee soorten herstelcode, allebei eenmalig en met een einddatum:
+// - het geheim RECOVERY_CODE bij Cloudflare: "<verloopt op, in ms>.<willekeurige tekens>";
+// - RECOVERY_HASH in wrangler.jsonc: "<verloopt op, in ms>.<SHA-256 van de code, base64url>". Die mag
+//   openbaar zijn, zolang de code zelf lang en willekeurig is (24 tekens) en nergens in de repo staat.
 async function handleRecover(request, env) {
   const body = await readJson(request);
-  const code = typeof body?.code === 'string' ? body.code : '';
+  const code = typeof body?.code === 'string' ? body.code.trim() : '';
   const secret = env.RECOVERY_CODE || '';
   const expires = parseInt(secret.split('.')[0], 10) || 0;
   const digest = text => crypto.subtle.digest('SHA-256', enc.encode(text));
-  const ok = secret.length >= 30 && code.length <= 200 && expires > Date.now() && sameBytes(await digest(code), await digest(secret));
-  if (!ok) return json({ error: 'bad_code' }, 403);
+  const bySecret = secret.length >= 30 && code.length <= 200 && expires > Date.now() && sameBytes(await digest(code), await digest(secret));
+  const [until, hash = ''] = (env.RECOVERY_HASH || '').split('.');
+  const byHash = hash.length === 43 && code.length >= 20 && code.length <= 200 && Number(until) > Date.now()
+    && sameBytes(await digest(await sha256(code)), await digest(hash));
+  if (!bySecret && !byHash) return json({ error: 'bad_code' }, 403);
   if (body.password != null && !validPassword(body.password)) return json({ error: 'bad_password' }, 400);
   return reply(await accounts(env).recover(await sha256(code), body.password ?? null), 403);
 }

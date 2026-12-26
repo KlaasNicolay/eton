@@ -55,6 +55,9 @@ logt in met een eigen account en heeft een eigen dagboek.
   nieuwe link maken maakt de oude ongeldig.
 - De beheerder kan een lid een tijdelijk wachtwoord geven of verwijderen. Er worden geen
   e-mails verstuurd; het e-mailadres is alleen de inlognaam.
+- Is de beheerder het wachtwoord kwijt, dan werkt een eenmalige **herstelcode** via *Wachtwoord vergeten?* op
+  het inlogscherm. Zet in `wrangler.jsonc` bij `RECOVERY_HASH` de einddatum en de SHA-256 van een lange
+  willekeurige code (nooit de code zelf), of zet de code als geheim `RECOVERY_CODE` bij Cloudflare.
 - Wachtwoorden worden alleen als PBKDF2-hash bewaard. Niemand ziet het dagboek van een ander.
 
 #### Apple Health

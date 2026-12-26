@@ -2332,7 +2332,7 @@ const AUTH_ERRORS = {
   bad_email: 'Vul een geldig e-mailadres in.',
   bad_name: 'Vul je naam in.',
   bad_password: 'Kies een wachtwoord van minstens 8 tekens.',
-  bad_code: 'Deze herstellink is verlopen of al gebruikt.',
+  bad_code: 'Deze herstelcode klopt niet, is verlopen of is al gebruikt.',
   bad_key: 'Claude accepteert deze sleutel niet. Controleer of je de hele sleutel hebt geplakt.',
   owner_stays: 'De beheerder kan niet worden verwijderd.',
   forbidden: 'Dit kan alleen de beheerder.',
@@ -2362,7 +2362,8 @@ function showAuth(setup) {
       field(register ? 'Wachtwoord (minstens 8 tekens)' : 'Wachtwoord', pass),
       register && !first ? field('Uitnodigingscode', code) : null,
       status, btn,
-      first ? null : h('p', { class: 'auth-switch' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => draw(register ? 'login' : 'register') }, register ? 'Ik heb al een account' : 'Ik heb een uitnodiging')));
+      first ? null : h('p', { class: 'auth-switch' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => draw(register ? 'login' : 'register') }, register ? 'Ik heb al een account' : 'Ik heb een uitnodiging')),
+      register ? null : h('p', { class: 'auth-switch' }, h('button', { type: 'button', class: 'linkbtn', onclick: () => askRecoveryCode(() => draw('login')) }, 'Wachtwoord vergeten?')));
     form.addEventListener('submit', async ev => {
       ev.preventDefault();
       const body = { email: email.value.trim(), password: pass.value };
@@ -2385,14 +2386,37 @@ function showAuth(setup) {
   draw(!setup || invite ? 'register' : 'login');
 }
 
-// Herstellink voor de beheerder: nieuw wachtwoord kiezen zonder het oude te kennen.
+// Herstelcode invullen in de app zelf, zodat het ook werkt vanaf het beginscherm (zonder adresbalk).
+function askRecoveryCode(back) {
+  const code = h('input', { class: 'input', id: 'auth-code', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', required: true });
+  const status = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const form = h('form', { novalidate: true },
+    h('h1', { text: 'Wachtwoord vergeten' }),
+    h('p', { class: 'note', text: 'Heb je een uitnodiging gekregen van iemand anders? Vraag diegene om een tijdelijk wachtwoord en log daarmee in. Ben je zelf de beheerder? Plak dan hier je herstelcode.' }),
+    h('div', { class: 'field' }, h('label', { for: 'auth-code', text: 'Herstelcode' }), code),
+    status,
+    h('button', { type: 'submit', class: 'btn' }, 'Verder'),
+    h('p', { class: 'auth-switch' }, h('button', { type: 'button', class: 'linkbtn', onclick: back }, 'Terug naar inloggen')));
+  form.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const value = code.value.trim();
+    if (!value) { status.className = 'status err'; status.textContent = 'Plak eerst je herstelcode.'; return; }
+    showRecover(value);
+  });
+  $('#auth').replaceChildren(
+    h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' })),
+    form);
+  code.focus();
+}
+
+// Herstelcode of herstellink voor de beheerder: nieuw wachtwoord kiezen zonder het oude te kennen.
 async function showRecover(code) {
   const box = $('#auth');
   const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
   let who;
   try { who = (await api('POST', '/recover', { code })).user; }
   catch (e) {
-    box.replaceChildren(brand(), h('form', {}, h('h1', { text: 'Link werkt niet' }), h('p', { class: 'status err', text: authMessage(e) }),
+    box.replaceChildren(brand(), h('form', {}, h('h1', { text: 'Dat lukte niet' }), h('p', { class: 'status err', text: authMessage(e) }),
       h('button', { type: 'button', class: 'btn', onclick: () => location.replace(location.pathname) }, 'Naar inloggen')));
     return;
   }
