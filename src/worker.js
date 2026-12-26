@@ -14,7 +14,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
-import { isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
+import { KEEP_DAYS, isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
 
 const MEALS = ['ontbijt', 'lunch', 'diner', 'snack'];
 
@@ -436,7 +436,7 @@ export class Store extends DurableObject {
       if (old) changed++; else added++;
       byDate.set(d, { d, kg, t: now });
     }
-    const weights = [...byDate.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-400);
+    const weights = [...byDate.values()].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-KEEP_DAYS);
     const next = { ...doc, u: now, weights };
     if (moves) {
       next.days = mergeDays(doc.days, moves.days);
@@ -532,7 +532,7 @@ async function handleHealthHook(request, env, token, badKey = 403) {
   try { body = JSON.parse(raw); } catch { /* ook platte tekst is goed */ }
   if (isAutoExport(body)) {
     const { weights, days, workouts } = parseAutoExport(body);
-    const list = cleanWeights(weights, 400);
+    const list = cleanWeights(weights, KEEP_DAYS);
     const out = await diary(env, uid).importHealth(list, { days, workouts });
     return json({ ok: true, wegingen: list.length, dagen: Object.keys(days).length, trainingen: workouts.length, added: out.added, changed: out.changed });
   }
