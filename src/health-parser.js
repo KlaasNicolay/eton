@@ -146,7 +146,8 @@ export function parseAutoExport(body) {
   return { weights: weighed.map(w => ({ d: w.at.slice(0, 10), kg: w.kg })), days, workouts: Object.values(workouts) };
 }
 
-const KEEP_DAYS = 400, KEEP_WORKOUTS = 600;
+export const KEEP_DAYS = 1100;      // ruim drie jaar, zodat ook een ingehaalde geschiedenis past
+const KEEP_WORKOUTS = 1500;
 
 // Per veld wint de nieuwe waarde; een veld dat in het nieuwe bestand ontbreekt, blijft staan.
 // Een nacht wordt altijd als geheel vervangen, zodat twee metingen niet mengen.

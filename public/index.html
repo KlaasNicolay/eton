@@ -546,6 +546,7 @@ const fmt = n => NF.format(Math.round(n || 0));
 const fmt1 = n => NF1.format(n || 0);
 const DF_SHORT = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
 const DF_LONG = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+const DF_MY = new Intl.DateTimeFormat('nl-NL', { month: 'short', year: 'numeric' });
 const DF_DM = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short' });
 const DF_WD = new Intl.DateTimeFormat('nl-NL', { weekday: 'short' });
 
@@ -646,7 +647,7 @@ function normProfile(o) {
     weights: (Array.isArray(o.weights) ? o.weights : [])
       .filter(w => w && isDateKey(w.d) && num(w.kg) != null)
       .map(w => ({ d: w.d, kg: clamp(num(w.kg), 30, 300) }))
-      .sort((a, b) => a.d < b.d ? -1 : 1).slice(-400),
+      .sort((a, b) => a.d < b.d ? -1 : 1).slice(-1100),
     intro: o.intro !== false,
     hs: num(o.hs) || 0,           // tot hier zijn wegingen uit Apple Health overgenomen
   };
@@ -760,9 +761,11 @@ function mergeHealth(doc) {
     .filter(w => w && isDateKey(w.d) && num(w.kg) != null && num(w.t) > S.profile.hs);
   if (!fresh.length) return false;
   editProfile(p => {
-    for (const w of fresh) p.weights = p.weights.filter(x => x.d !== w.d).concat({ d: w.d, kg: clamp(Math.round(num(w.kg) * 10) / 10, 30, 300) });
+    const newDates = new Set(fresh.map(w => w.d));
+    p.weights = p.weights.filter(x => !newDates.has(x.d))
+      .concat(fresh.map(w => ({ d: w.d, kg: clamp(Math.round(num(w.kg) * 10) / 10, 30, 300) })));
     p.weights.sort((a, b) => a.d < b.d ? -1 : 1);
-    p.hs = Math.max(p.hs, ...fresh.map(w => num(w.t)));
+    p.hs = fresh.reduce((t, w) => Math.max(t, num(w.t)), p.hs);
   });
   return true;
 }
@@ -1144,6 +1147,8 @@ function leftCard(date, today, day, g, t, left) {
    Voortgang
    ===================================================================== */
 let weekSel = null;
+let weightSpan = 91;           // periode in de gewichtsgrafiek, in dagen
+const WEIGHT_SPANS = [[91, '3 maanden'], [365, '1 jaar'], [Infinity, 'Alles']];
 
 function chartWidth() { return Math.max(240, Math.min(560, $('#scroller').clientWidth) - 64); }
 
@@ -1312,7 +1317,7 @@ function renderProgress() {
   kids.push(h('div', { class: 'tiles' },
     h('div', { class: 'tile' }, h('span', { class: 'num', text: logged.length ? fmt(avg) : '–' }), h('span', { text: 'kcal gemiddeld per dag' })),
     h('div', { class: 'tile' }, h('span', { class: 'num', text: String(streak) }), h('span', { text: streak === 1 ? 'dag op rij gelogd' : 'dagen op rij gelogd' })),
-    h('div', { class: 'tile' }, h('span', { class: 'num', text: diff == null ? '–' : (diff > 0 ? '+' : '') + fmt1(diff) }), h('span', { text: 'kg sinds je start' }))));
+    h('div', { class: 'tile' }, h('span', { class: 'num', text: diff == null ? '–' : (diff > 0 ? '+' : '') + fmt1(diff) }), h('span', { text: ws.length && dayNr(today) - dayNr(ws[0].d) > 180 ? 'kg sinds ' + DF_MY.format(fromKey(ws[0].d)) : 'kg sinds je start' }))));
 
   kids.push(reviewCard());
 
@@ -1375,7 +1380,14 @@ function renderProgress() {
   const wcard = h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', { text: 'Gewicht' }),
       S.profile.targetKg ? h('span', { class: 'key' }, h('i', {}), 'doel ' + fmt1(S.profile.targetKg) + ' kg') : null));
-  if (ws.length >= 2) wcard.append(weightChart(ws, S.profile.targetKg));
+  if (ws.length >= 2) {
+    // Kiezen kan pas als er meer dan drie maanden aan wegingen is.
+    const long = dayNr(today) - dayNr(ws[0].d) > 91;
+    const inSpan = long ? ws.filter(x => dayNr(today) - dayNr(x.d) <= weightSpan) : ws;
+    if (long) wcard.append(h('div', { style: 'margin-bottom:12px' }, seg(WEIGHT_SPANS, weightSpan, v => { weightSpan = v; renderProgress(); }, 'Periode')));
+    wcard.append(inSpan.length >= 2 ? weightChart(inSpan, S.profile.targetKg)
+      : h('p', { class: 'muted', text: 'Te weinig wegingen in deze periode. Kies een langere periode.' }));
+  }
   else wcard.append(h('p', { class: 'muted', text: ws.length ? 'Eén meting gelogd. Vanaf de tweede zie je hier een lijn.' : 'Log je gewicht om je verloop te volgen.' }));
   if (g.eta && S.profile.targetKg) {
     wcard.append(h('p', { class: 'note', style: 'margin-top:12px', text: 'Met je huidige caloriedoel bereik je ' + fmt1(S.profile.targetKg) + ' kg rond ' + DF_DM.format(g.eta) + ' ' + g.eta.getFullYear() + '.' }));
@@ -1444,8 +1456,8 @@ function weightChart(ws, target) {
   svg.append(h('path', { class: 'line', d: pts.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') }));
   svg.append(h('circle', { class: 'pt', cx: last.x, cy: last.y, r: 5 }));
   svg.append(h('text', { class: 'endlabel', x: last.x + 9, y: last.y + 4 }, fmt1(last.trend)));
-  svg.append(h('text', { x: m.l, y: H - 6 }, DF_DM.format(fromKey(ws[0].d))));
-  svg.append(h('text', { x: x(t1), y: H - 6, 'text-anchor': 'end' }, DF_DM.format(new Date(t1))));
+  svg.append(h('text', { x: m.l, y: H - 6 }, (t1 - t0 > 300 * 864e5 ? DF_MY : DF_DM).format(fromKey(ws[0].d))));
+  svg.append(h('text', { x: x(t1), y: H - 6, 'text-anchor': 'end' }, (t1 - t0 > 300 * 864e5 ? DF_MY : DF_DM).format(new Date(t1))));
   const hot = h('circle', { class: 'pt', r: 6, visibility: 'hidden' });
   svg.append(hot);
 

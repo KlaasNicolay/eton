@@ -83,3 +83,11 @@ test('alleen tijd in bed is geen slaap', () => {
 test('een nieuwe nacht vervangt de oude als geheel', () => {
   assert.deepEqual(mergeDays({ '2026-12-21': { st: 5, sl: 300, bs: '23:00', be: '05:00' } }, { '2026-12-21': { sl: 400 } }), { '2026-12-21': { st: 5, sl: 400 } });
 });
+
+test('twee jaar aan dagen past erin', () => {
+  const days = {};
+  for (let i = 0; i < 730; i++) days[new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)] = { kc: 500 + i };
+  const merged = mergeDays({}, days);
+  assert.equal(Object.keys(merged).length, 730);
+  assert.equal(merged['2025-01-01'].kc, 500);
+});
