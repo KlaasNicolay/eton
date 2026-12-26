@@ -99,6 +99,21 @@ De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewich
 - De Opdracht wordt gemaakt met `opdracht/maak-opdracht.py` en moet op een Mac worden ondertekend
   met `shortcuts sign` (zie het script). Na een wijziging: opnieuw maken, ondertekenen en committen.
 
+#### Dagtotalen voor het gezondheidsdashboard
+
+Onder **Doelen → Dashboard** maak je een **leessleutel**. Daarmee haalt het gezondheidsdashboard
+(Health-Dashboard) dagtotalen op: `GET /api/totals?since=JJJJ-MM-DD`, met de header
+`Authorization: Bearer <sleutel>`. Het antwoord bevat per dag het aantal producten (`n`), `kcal`,
+`c`, `p`, `f` en `water`, plus de wegingen en het huidige doel. Namen van maaltijden zitten er niet in
+en de sleutel kan niets wijzigen. De server bewaart alleen een hash; een nieuwe sleutel maakt de oude
+ongeldig. `src/totals.js` rekent het doel uit met dezelfde regels als `goals()` in de pagina: pas ze
+samen aan, de test vergelijkt ze.
+
+#### Back-up
+
+**Doelen → Je gegevens → Back-up bewaren** maakt één JSON-bestand met alle dagen, het profiel en de
+gegevens uit Apple Health. Terugzetten vanuit de app kan nog niet.
+
 #### Online zetten
 
 Koppel deze repository in het Cloudflare-dashboard aan een Worker (Settings → Builds) en
@@ -132,7 +147,7 @@ npm run dev
 ```
 
 ```bash
-npm test        # het omrekenen van Health Auto Export
+npm test        # het omrekenen van Health Auto Export en de dagtotalen
 ```
 
 ## Rekenregels

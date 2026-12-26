@@ -7,6 +7,7 @@
 // - /api/admin       voor de beheerder: Claude-sleutel, uitnodigingslink en leden
 // - /api/health      gewicht en beweging uit Apple Health, via de iPhone-app Health Auto Export of een
 //                    Opdracht, met een eigen koppellink
+// - /api/totals      dagtotalen voor het gezondheidsdashboard, met een eigen leessleutel
 // - al het andere komt uit de map public (de app zelf)
 //
 // Het eerste account wordt de beheerder. Daarna kan alleen iemand met de uitnodigingscode
@@ -15,6 +16,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { KEEP_DAYS, isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
+import { dayTotals } from './totals.js';
 
 const MEALS = ['ontbijt', 'lunch', 'diner', 'snack'];
 
@@ -196,6 +198,7 @@ export class Accounts extends DurableObject {
     await this.dropSessions(user.id);
     await this.db.delete(['user:' + user.id, 'email:' + user.email, 'fail:' + user.email]);
     if (user.hook) await this.db.delete('hook:' + user.hook);
+    if (user.reader) await this.db.delete('reader:' + user.reader);
   }
 
   /* Koppellink voor Apple Health: alleen de hash wordt bewaard. */
@@ -224,6 +227,34 @@ export class Accounts extends DurableObject {
     const uid = await this.db.get('hook:' + hash);
     return uid && (await this.db.get('user:' + uid)) ? uid : null;
   }
+
+  /* Leessleutel voor het dashboard: geeft alleen dagtotalen, en ook hier wordt alleen de hash bewaard. */
+  async readerStatus(uid) {
+    const user = await this.db.get('user:' + uid);
+    return { active: !!(user && user.reader), created: (user && user.readerAt) || null };
+  }
+  async readerCreate(uid) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    const key = 'eton-lees-' + randomId(33);
+    const hash = await sha256(key);
+    if (user.reader) await this.db.delete('reader:' + user.reader);
+    await this.db.put({ ['reader:' + hash]: uid, ['user:' + uid]: { ...user, reader: hash, readerAt: Date.now() } });
+    return { key };
+  }
+  async readerRevoke(uid) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    if (user.reader) await this.db.delete('reader:' + user.reader);
+    const { reader, readerAt, ...rest } = user;
+    await this.db.put('user:' + uid, rest);
+    return { ok: true };
+  }
+  async readerUser(hash) {
+    const uid = await this.db.get('reader:' + hash);
+    return uid && (await this.db.get('user:' + uid)) ? uid : null;
+  }
+
   async deleteAccount(uid, password) {
     const user = await this.db.get('user:' + uid);
     if (!user) return { error: 'need_login' };
@@ -599,6 +630,26 @@ async function handleHealthLink(request, env, user) {
   return json({ error: 'method' }, 405);
 }
 
+// Het dashboard haalt hier dagtotalen op. De leessleutel kan niets wijzigen en geeft geen maaltijden.
+async function handleTotals(request, env, url) {
+  if (request.method !== 'GET') return json({ error: 'method' }, 405);
+  const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  const uid = key && key.length <= 100 ? await accounts(env).readerUser(await sha256(key)) : null;
+  if (!uid) return json({ error: 'bad_key' }, 401);
+  const since = url.searchParams.get('since') || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ error: 'bad_since' }, 400);
+  const mine = diary(env, uid);
+  const [docs, profile, health] = await Promise.all([mine.daysSince(since), mine.read('profile'), mine.read('health')]);
+  return json(dayTotals(docs, profile, health, since));
+}
+async function handleReadLink(request, env, user) {
+  const dir = accounts(env);
+  if (request.method === 'GET') return json(await dir.readerStatus(user.id));
+  if (request.method === 'POST') return reply(await dir.readerCreate(user.id), 401);
+  if (request.method === 'DELETE') return reply(await dir.readerRevoke(user.id), 401);
+  return json({ error: 'method' }, 405);
+}
+
 // Eén berekening afboeken: per persoon en in totaal is er een daglimiet.
 async function spend(env, user) {
   const day = new Date().toISOString().slice(0, 10);
@@ -731,6 +782,8 @@ export default {
       return handleHealthHook(request, env, key.slice(0, 100), 401);
     }
 
+    if (path === '/api/totals') return handleTotals(request, env, url);
+
     // Al het andere vraagt een geldige sessie
     const header = request.headers.get('authorization') || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -759,6 +812,7 @@ export default {
     }
     if (path === '/api/admin' || path.startsWith('/api/admin/')) return handleAdmin(request, env, url, user);
     if (path === '/api/health-link') return handleHealthLink(request, env, user);
+    if (path === '/api/read-link') return handleReadLink(request, env, user);
     if (path === '/api/ai') return handleAi(request, env, user);
     if (path === '/api/transcribe') return handleTranscribe(request, env, user);
     if (path === '/api/store' || path.startsWith('/api/store/')) return handleStore(request, env, url, user);
