@@ -60,6 +60,8 @@ logt in met een eigen account en heeft een eigen dagboek.
 | Spraak | Workers AI (Whisper) | zet wat je inspreekt om in tekst; draait bij Cloudflare, zonder extra sleutel |
 | Instellingen | `wrangler.jsonc` | naam, opslag en de variabelen hieronder |
 
+Eén keer inloggen: logt de beheerder in, dan zet de Worker ook de cookie `__Secure-apps` voor het hele domein (`COOKIE_DOMAIN`, zie `src/shared-login.js`). Het dashboard en de andere apps lezen die. Andersom vraagt de pagina bij het openen via `POST /api/session` of er elders al is ingelogd.
+
 #### Accounts
 
 - Het **eerste account** dat wordt aangemaakt is de beheerder. Doe dat dus meteen na het

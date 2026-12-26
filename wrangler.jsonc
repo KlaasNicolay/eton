@@ -26,6 +26,8 @@
     "CLAUDE_MODEL": "claude-sonnet-5-5",
     "USER_DAILY_LIMIT": "100",
     "DAILY_AI_LIMIT": "300",
+    // Eén keer inloggen voor alle apps onder dit domein, zie src/shared-login.js.
+    "COOKIE_DOMAIN": "klaasnicolay.nl",
     // Eenmalige herstelcode voor de beheerder: einddatum in ms en alleen de hash, nooit de code zelf.
     "RECOVERY_HASH": "1798453683567.zt37T0Rc97mTYTOrLrWuuXl43aX15sph86ZWs8TkZLc"
   },

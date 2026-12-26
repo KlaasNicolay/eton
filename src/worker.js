@@ -17,6 +17,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { sharedCookie, sharedToken } from './shared-login.js';
 import { KEEP_DAYS, isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
 import { dayTotals } from './totals.js';
 
@@ -73,6 +74,7 @@ const SPEECH_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const KEY_RE = /^(profile|health|day-\d{4}-\d{2}-\d{2})$/;
 const MAX_HEALTH = 10_000_000;      // tekens per bericht; ook een jaar aan dagtotalen past hierin
 const HOOK_RE = /^\/api\/health\/([A-Za-z0-9_-]{40,50})(\/nodig)?(?:\/|%20)*$/;
+const SHARED_SECONDS = 90 * 86400;   // even lang als de inlog in het dashboard
 const HOOK_ADDRESS = /^\/api\/health(?:\/|%20)*$/;   // vast adres, met de sleutel in de header Authorization
 const HEALTH_PAUSE = 45 * 60 * 1000;  // zo lang na een geslaagde overdracht slaat een automatische start over
 // Modellen waarvoor de API bij een weigering zelf een ander model kan proberen.
@@ -394,7 +396,20 @@ async function handleLogin(request, env) {
   const email = cleanEmail(body.email);
   if (!validEmail(email) || typeof body.password !== 'string' || !body.password || body.password.length > 200) return json({ error: 'bad_login' }, 401);
   const out = await accounts(env).login({ email, password: body.password });
-  return reply(out, out.error === 'too_many' ? 429 : 401);
+  const res = reply(out, out.error === 'too_many' ? 429 : 401);
+  // De beheerder is daarmee ook ingelogd in het dashboard en de andere apps. Anderen hebben daar geen toegang.
+  if (env.COOKIE_DOMAIN && out.token && out.user?.role === 'owner') res.headers.append('Set-Cookie', sharedCookie(env.COOKIE_DOMAIN, out.token, SHARED_SECONDS));
+  return res;
+}
+
+// Is er al ingelogd in een van de andere apps, dan geeft dit de sessie aan de pagina, zodat inloggen niet nog eens hoeft.
+// Alleen voor een aanroep vanaf deze site zelf; een andere site kan het antwoord toch al niet lezen.
+async function handleSharedSession(request, env, url) {
+  const token = env.COOKIE_DOMAIN && request.headers.get('origin') === url.origin ? sharedToken(request.headers.get('cookie')) : '';
+  const user = token ? await accounts(env).auth(await sha256(token)) : null;
+  if (!user) return json({ error: 'need_login' }, 401);
+  const { ai, ...who } = user;
+  return json({ token, user: who });
 }
 
 // Twee soorten herstelcode, allebei eenmalig en met een einddatum:
@@ -819,6 +834,7 @@ export default {
     if (path === '/api/status' && method === 'GET') return json({ ok: true, ...(await accounts(env).status()) });
     if (path === '/api/register' && method === 'POST') return handleRegister(request, env);
     if (path === '/api/login' && method === 'POST') return handleLogin(request, env);
+    if (path === '/api/session' && method === 'POST') return handleSharedSession(request, env, url);
     if (path === '/api/recover' && method === 'POST') return handleRecover(request, env);
     const hook = path.match(HOOK_RE);
     if (hook) return hook[2] ? handleHealthNeeded(request, env, url, hook[1]) : handleHealthHook(request, env, hook[1]);
@@ -842,7 +858,12 @@ export default {
       const { ai, ...who } = user;
       return json({ user: who, ai: ai || !!env.ANTHROPIC_API_KEY, speech: !!env.AI });
     }
-    if (path === '/api/logout' && method === 'POST') { await accounts(env).logout(tokenHash); return json({ ok: true }); }
+    if (path === '/api/logout' && method === 'POST') {
+      await accounts(env).logout(tokenHash);
+      const res = json({ ok: true });
+      if (env.COOKIE_DOMAIN) res.headers.append('Set-Cookie', sharedCookie(env.COOKIE_DOMAIN, '', 0));   // uitloggen geldt voor alle apps
+      return res;
+    }
     if (path === '/api/password' && method === 'POST') {
       const body = await readJson(request);
       if (!body || typeof body.old !== 'string' || body.old.length > 200) return json({ error: 'bad_login' }, 400);
