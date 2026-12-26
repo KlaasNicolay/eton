@@ -254,7 +254,7 @@ export class Accounts extends DurableObject {
   async readerCreate(uid) {
     const user = await this.db.get('user:' + uid);
     if (!user) return { error: 'need_login' };
-    const key = 'voeding-lees-' + randomId(33);
+    const key = 'eton-lees-' + randomId(33);
     const hash = await sha256(key);
     if (user.reader) await this.db.delete('reader:' + user.reader);
     await this.db.put({ ['reader:' + hash]: uid, ['user:' + uid]: { ...user, reader: hash, readerAt: Date.now() } });
