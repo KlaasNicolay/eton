@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Eton eetdagboek</title>
-<meta name="claude:search" content="Eton is een Nederlandstalige calorieënteller en eetdagboek. Je vertelt, typt of fotografeert wat je hebt gegeten; de pagina schat calorieën en macro's, laat zien wat je vandaag nog kunt eten en houdt je gewicht en weekvoortgang bij. Je stelt zelf een gewichtsdoel, caloriedoel en macroverdeling in. Mobiele app-weergave met een groene kop, een calorie-ring en maaltijdkaarten, vergelijkbaar met een calorie tracker of food diary.">
+<title>Voeding: eetdagboek</title>
+<meta name="claude:search" content="Voeding is een Nederlandstalige calorieënteller en eetdagboek. Je vertelt, typt of fotografeert wat je hebt gegeten; de pagina schat calorieën en macro's, laat zien wat je vandaag nog kunt eten en houdt je gewicht en weekvoortgang bij. Je stelt zelf een gewichtsdoel, caloriedoel en macroverdeling in. Mobiele app-weergave met een groene kop, een calorie-ring en maaltijdkaarten, vergelijkbaar met een calorie tracker of food diary.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -423,7 +423,7 @@ textarea.input { resize: none; line-height: 1.4; }
     <section class="view" id="view-dagboek" aria-label="Dagboek">
       <header class="hero" id="hero">
         <div class="hero-top">
-          <span class="brand">Eton</span>
+          <span class="brand">Voeding</span>
           <div class="datenav">
             <button type="button" id="date-prev" aria-label="Vorige dag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
             <button type="button" id="date-label" class="datelabel" title="Terug naar vandaag">Vandaag</button>
@@ -1076,7 +1076,7 @@ function renderDiary() {
   if (S.profile.intro && !g.complete) {
     kids.push(h('div', { class: 'card left-card' },
       h('h2', { text: 'Stel je eigen doel in' }),
-      h('p', { class: 'muted', text: 'Nu rekent Eton met 2.000 kcal per dag. Vul je gewicht en doelgewicht in voor een doel dat bij jou past.' }),
+      h('p', { class: 'muted', text: 'Nu rekent de app met 2.000 kcal per dag. Vul je gewicht en doelgewicht in voor een doel dat bij jou past.' }),
       h('div', { class: 'chips' },
         h('button', { type: 'button', class: 'btn sm', onclick: () => showView('doelen') }, 'Doelen instellen'),
         h('button', { type: 'button', class: 'btn sm plain', onclick: () => { editProfile(p => { p.intro = false; }); renderDiary(); } }, 'Later'))));
@@ -1183,7 +1183,7 @@ function reviewText(r) {
   if (r.streak >= 2) {
     t += 'Dit is al ' + r.streak + ' weken op rij zo. ' + (dir > 0
       ? 'Misschien mist er iets in je dagboek, of verbruik je minder dan de schatting.'
-      : 'Misschien schat Eton je eten te hoog in, of verbruik je meer dan de schatting.');
+      : 'Misschien schat de app je eten te hoog in, of verbruik je meer dan de schatting.');
   } else t += 'Eén week zegt nog weinig: door vocht en zout schommelt je gewicht al snel een kilo.';
   return t;
 }
@@ -1240,9 +1240,9 @@ function reviewCard() {
         h('span', { class: 'num', text: signed(r.real) + (r.real == null ? '' : ' kg') }),
         h('span', { class: 'sub', text: 'volgens je trendlijn, ' + plural(r.weighed, 'weging', 'wegingen') }))));
   if (!S.profile.weights.length) {
-    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan Eton rekenen.' }));
+    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan de app rekenen.' }));
   } else if (!r.tdee) {
-    card.append(h('p', {}, 'Eton kent je verbruik nog niet. ',
+    card.append(h('p', {}, 'De app kent je verbruik nog niet. ',
       h('button', { type: 'button', class: 'linkbtn', onclick: () => showView('doelen') }, 'Vul je gegevens in bij Doelen'), '.'));
   }
   if (text) card.append(h('p', { text }));
@@ -1296,7 +1296,7 @@ function movesCard() {
       kc != null || (now && now.kc != null) ? box(total != null ? 'Waarvan actief' : 'Actieve energie per dag', kc == null ? '–' : about(kc) + ' kcal', soFar(now && now.kc, about)) : null,
       st != null || (now && now.st != null) ? box('Stappen per dag', st == null ? '–' : fmt(st), soFar(now && now.st, fmt)) : null,
       sleep != null ? box('Slaap per nacht', hhmm(sleep), now && now.sl != null ? 'afgelopen nacht ' + hhmm(now.sl) : 'gemiddeld') : null),
-    total != null && tdee ? h('p', { class: 'small', text: 'Je horloge of iPhone schat je verbruik op ' + about(total) + ' kcal per dag. Eton rekent met ' + about(tdee) + ' kcal. Allebei zijn het schattingen.' }) : null,
+    total != null && tdee ? h('p', { class: 'small', text: 'Je horloge of iPhone schat je verbruik op ' + about(total) + ' kcal per dag. De app rekent met ' + about(tdee) + ' kcal. Allebei zijn het schattingen.' }) : null,
     trained.length ? h('div', { class: 'moves' }, trained.map(w => h('div', {},
       h('span', {}, h('b', { text: w.type }), h('span', { class: 'muted', text: ' · ' + dateLabel(w.d).toLowerCase() })),
       h('span', { class: 'muted', text: [fmt(w.min) + ' min', w.km ? fmt1(w.km) + ' km' : '', w.kcal ? fmt(w.kcal) + ' kcal' : ''].filter(Boolean).join(' · ') })))) : null,
@@ -1595,24 +1595,24 @@ function renderGoals() {
           u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Apple Health' }),
-        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Eton komen, met de app Health Auto Export op je iPhone.' }),
+        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Voeding komen, met de app Health Auto Export op je iPhone.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Dashboard' }),
-        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft in Eton.' }),
+        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openReader }, 'Dashboard koppelen'))));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
     const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Eton op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
+    if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Voeding op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
   }
   kids.push(h('section', { class: 'card stackf' }, h('h2', { text: 'Je gegevens' }), goalOut.sync, ...appRows,
     !IN_CLAUDE && session ? h('div', { class: 'stackf', style: 'gap:6px' },
       h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: saveBackup }, 'Back-up bewaren')),
       h('p', { class: 'small muted', text: 'Eén bestand met je hele dagboek, je gewicht en je doelen. Bewaar het ergens waar alleen jij bij kunt.' })) : null,
     h('div', {}, wipe),
-    h('p', { class: 'small muted', text: 'Voedingswaarden zijn schattingen. Eton is geen medisch advies; overleg bij twijfel met je huisarts of een diëtist.' })));
+    h('p', { class: 'small muted', text: 'Voedingswaarden zijn schattingen. De app geeft geen medisch advies; overleg bij twijfel met je huisarts of een diëtist.' })));
 
   $('#goals-body').replaceChildren(...kids);
   updateGoalOut();
@@ -1635,7 +1635,7 @@ function updateGoalOut() {
 
   // Gewichtsdoel
   let tn;
-  if (!p.targetKg || !w) tn = 'Vul je gewicht en doelgewicht in. Dan rekent Eton uit hoeveel je per dag kunt eten.';
+  if (!p.targetKg || !w) tn = 'Vul je gewicht en doelgewicht in. Dan rekent de app uit hoeveel je per dag kunt eten.';
   else if (g.dir === 0) tn = 'Je zit op je doelgewicht. Het caloriedoel houdt je gewicht stabiel.';
   else {
     tn = 'Je wilt ' + fmt1(Math.abs(p.targetKg - w)) + ' kg ' + (g.dir < 0 ? 'afvallen' : 'aankomen') + '.';
@@ -1655,8 +1655,8 @@ function updateGoalOut() {
   else why = 'Gelijk aan je geschatte verbruik van ' + fmt(g.tdee) + ' kcal.';
   goalOut.kcalWhy.textContent = why;
   let warn = '';
-  if (p.kcalMode === 'auto' && g.minor) warn = 'Onder de 18 rekent Eton geen tekort uit. Overleg met je huisarts als je wilt afvallen.';
-  else if (p.kcalMode === 'auto' && g.limited) warn = 'Dit tempo zou onder ' + fmt(g.floor) + ' kcal per dag uitkomen. Daar gaat Eton niet onder; het duurt dus iets langer.';
+  if (p.kcalMode === 'auto' && g.minor) warn = 'Onder de 18 rekent de app geen tekort uit. Overleg met je huisarts als je wilt afvallen.';
+  else if (p.kcalMode === 'auto' && g.limited) warn = 'Dit tempo zou onder ' + fmt(g.floor) + ' kcal per dag uitkomen. Daar gaat de app niet onder; het duurt dus iets langer.';
   else if (p.kcalMode === 'manual' && p.kcalManual < (g.floor || 1200)) warn = 'Dat is erg weinig. Langdurig zo laag eten kan je gezondheid schaden; overleg met je huisarts of een diëtist.';
   goalOut.kcalWarn.textContent = warn;
   goalOut.kcalWarn.hidden = !warn;
@@ -2387,7 +2387,7 @@ function showAuth(setup) {
       } catch (e) { btn.disabled = false; say(authMessage(e), 'err'); }
     });
     box.replaceChildren(
-      h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Je eetdagboek: vertel, typ of fotografeer wat je eet.' })),
+      h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Je eetdagboek: vertel, typ of fotografeer wat je eet.' })),
       form);
     (register ? name : email).focus();
   };
@@ -2412,7 +2412,7 @@ function askRecoveryCode(back) {
     showRecover(value);
   });
   $('#auth').replaceChildren(
-    h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' })),
+    h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' })),
     form);
   code.focus();
 }
@@ -2420,7 +2420,7 @@ function askRecoveryCode(back) {
 // Herstelcode of herstellink voor de beheerder: nieuw wachtwoord kiezen zonder het oude te kennen.
 async function showRecover(code) {
   const box = $('#auth');
-  const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
+  const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
   let who;
   try { who = (await api('POST', '/recover', { code })).user; }
   catch (e) {
@@ -2557,7 +2557,7 @@ async function openAdmin() {
   const share = async () => {
     const url = inviteLink(data.invite);
     try {
-      if (navigator.share) { await navigator.share({ title: 'Eton', text: 'Doe mee met Eton, mijn eetdagboek-app:', url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Voeding', text: 'Doe mee met Voeding, mijn eetdagboek-app:', url }); return; }
       await navigator.clipboard.writeText(url);
       inviteMsg.textContent = 'Link gekopieerd.';
     } catch (e) { if (e?.name !== 'AbortError') inviteMsg.textContent = 'Kopiëren lukte niet. Selecteer de link hierboven.'; }
@@ -2614,15 +2614,15 @@ async function openAdmin() {
 const healthLink = token => location.origin + '/api/health/' + token;     // voor de Opdracht
 const healthAddress = () => location.origin + '/api/health';               // voor Health Auto Export, met de sleutel in een header
 const HEALTH_STEPS = [
-  ['Open de app ', h => h('b', { text: 'Opdrachten' }), ' en tik op + voor een nieuwe opdracht. Noem hem bijvoorbeeld “Gewicht naar Eton”.'],
+  ['Open de app ', h => h('b', { text: 'Opdrachten' }), ' en tik op + voor een nieuwe opdracht. Noem hem bijvoorbeeld “Gewicht naar Voeding”.'],
   ['Voeg de actie ', h => h('b', { text: 'Zoek gezondheidsmonsters' }), ' toe (in het Engels: Find Health Samples; zoek op “gezondheid”). Stel in: type ', h => h('b', { text: 'Gewicht' }), ', startdatum in de ', h => h('b', { text: 'laatste 7 dagen' }), ', sorteer op startdatum, ', h => h('b', { text: 'oudste eerst' }), '.'],
   ['Voeg ', h => h('b', { text: 'Herhaal met elk' }), ' toe (Repeat with Each), met de gezondheidsmonsters.'],
   ['Zet binnen de herhaling een actie ', h => h('b', { text: 'Tekst' }), '. Kies in het tekstvak ', h => h('b', { text: 'Herhaal-onderdeel' }), ', tik erop, kies ', h => h('b', { text: 'Startdatum' }), ' en zet de datumnotatie op Aangepast: ', h => h('b', { text: 'yyyy-MM-dd' }), '. Typ dan een puntkomma en kies nog een keer Herhaal-onderdeel, nu met ', h => h('b', { text: 'Waarde' }), '. Het ziet eruit als: Startdatum;Waarde.'],
   ['Voeg na de herhaling ', h => h('b', { text: 'Combineer tekst' }), ' toe (Combine Text): Herhaalresultaten, met ', h => h('b', { text: 'Nieuwe regel' }), '.'],
   ['Voeg ', h => h('b', { text: 'Haal inhoud op van URL' }), ' toe (Get Contents of URL) en plak je koppellink. Tik op het pijltje: methode ', h => h('b', { text: 'POST' }), ', hoofdtekst ', h => h('b', { text: 'JSON' }), ', nieuw veld: sleutel ', h => h('b', { text: 'gewicht' }), ', type Tekst, waarde ', h => h('b', { text: 'Gecombineerde tekst' }), '.'],
   ['Wil je een seintje? Voeg ', h => h('b', { text: 'Haal woordenboekwaarde op' }), ' toe voor sleutel ', h => h('b', { text: 'melding' }), ', en daarna ', h => h('b', { text: 'Toon melding' }), '.'],
-  ['Tik op ▶ om te testen. Geef toestemming voor Gezondheid en voor het versturen naar Eton (kies “Sta altijd toe”).'],
-  ['Automatisch maken: tabblad ', h => h('b', { text: 'Automatisering' }), ' → nieuwe automatisering → ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → ', h => h('b', { text: 'Is gesloten' }), ' → ', h => h('b', { text: 'Voer direct uit' }), ' → kies je opdracht. Zo gaat je gewicht naar Eton zodra je na het wegen de weegschaal-app dichtdoet.'],
+  ['Tik op ▶ om te testen. Geef toestemming voor Gezondheid en voor het versturen naar Voeding (kies “Sta altijd toe”).'],
+  ['Automatisch maken: tabblad ', h => h('b', { text: 'Automatisering' }), ' → nieuwe automatisering → ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → ', h => h('b', { text: 'Is gesloten' }), ' → ', h => h('b', { text: 'Voer direct uit' }), ' → kies je opdracht. Zo gaat je gewicht naar Voeding zodra je na het wegen de weegschaal-app dichtdoet.'],
 ];
 function healthSteps() {
   return h('ol', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:8px' },
@@ -2633,8 +2633,8 @@ const bold = text => h('b', { text });
 const AUTO_EXPORT_STEPS = () => [
   ['Open Health Auto Export, ga naar ', bold('Automations'), ' en maak een nieuwe automatisering van het type ', bold('REST API'), '. Laat bestaande automatiseringen gewoon staan.'],
   ['Plak bij ', bold('URL'), ' het adres.'],
-  ['Voeg een ', bold('header'), ' toe. Naam: ', bold('Authorization'), '. Waarde: plak de sleutel zoals Eton hem kopieert, dus met Bearer ervoor.'],
-  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' alleen gewicht en actieve energie. Meer heeft Eton niet nodig.'],
+  ['Voeg een ', bold('header'), ' toe. Naam: ', bold('Authorization'), '. Waarde: plak de sleutel zoals je hem hier kopieert, dus met Bearer ervoor.'],
+  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' alleen gewicht en actieve energie. Meer heeft Voeding niet nodig.'],
   [bold('Export Format'), ': JSON, ', bold('Export Version'), ': Version 2, ', bold('Date Range'), ': Default (gisteren en vandaag).'],
   ['Zet ', bold('Summarize Data'), ' aan, per dag. Laat ', bold('Batch Requests'), ' uit.'],
   ['Laat hem een paar keer per dag draaien, zet hem aan en bewaar hem. Tik dan op ', bold('Run Now'), '.'],
@@ -2657,7 +2657,7 @@ function automationSteps() {
     h('p', { class: 'small', text: 'Open de app Opdrachten → tabblad Automatisering → + . Maak er één of meer:' }),
     h('ul', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:6px' },
       AUTOMATIONS.map(parts => h('li', {}, ...parts.map(x => typeof x === 'function' ? x(h) : x)))),
-    h('p', { class: 'small', text: 'Kies telkens “Voer direct uit” en daarna de opdracht “' + SHORTCUT_NAME + '”. Start de opdracht vaker dan nodig? Geen probleem: dubbele wegingen telt Eton maar één keer.' }));
+    h('p', { class: 'small', text: 'Kies telkens “Voer direct uit” en daarna de opdracht “' + SHORTCUT_NAME + '”. Start de opdracht vaker dan nodig? Geen probleem: dubbele wegingen telt de app maar één keer.' }));
 }
 async function openHealth() {
   accountSheet('Apple Health', h('p', { class: 'muted', text: 'Laden…' }));
@@ -2760,7 +2760,7 @@ async function openHealth() {
   const paint = () => {
     const parts = [], rows = received(), t = Math.max(data.auto || 0, data.last || 0);
     parts.push(h('section', { class: 'stackf' },
-      h('p', { class: 'small', text: 'Eton kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Eton, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.' }),
+      h('p', { class: 'small', text: 'Voeding kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Voeding, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.' }),
       t ? h('p', { class: 'small', text: 'Laatst ontvangen: ' + when(t) + (data.auto ? '' : ', via de opdracht') + '.' }) : null,
       rows.length ? h('ul', { class: 'small', style: 'padding-left:20px;margin:0' }, rows.map(text => h('li', { text }))) : null,
       data.active && !t ? h('p', { class: 'small', text: 'Er is nog niets binnengekomen.' }) : null,
@@ -2827,7 +2827,7 @@ async function openReader() {
   const paint = () => body.replaceChildren(h('section', { class: 'stackf' },
     h('p', { class: 'small', text: 'Met deze sleutel kan je dashboard alleen dagtotalen lezen. Het kan niets wijzigen en ziet niet wat je at.' }),
     key ? h('div', { class: 'copybox', text: key }) : null,
-    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding uit Eton. Je ziet hem maar één keer.' }) : null,
+    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding. Je ziet hem maar één keer.' }) : null,
     h('div', { class: 'chips' },
       key ? h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Sleutel kopiëren')
         : data.active ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Nieuwe sleutel maken'), 'Oude sleutel vervalt. Zeker?', make)
@@ -2845,7 +2845,7 @@ async function saveBackup(ev) {
     await flush();
     if (dirty.size) throw { code: 'offline' };
     const [days, profile, health] = await Promise.all([api('GET', '/store?since=2020-01-01'), api('GET', '/store/profile'), api('GET', '/store/health')]);
-    const name = 'eton-back-up-' + todayKey() + '.json';
+    const name = 'voeding-back-up-' + todayKey() + '.json';
     const file = new File([JSON.stringify({ app: 'eton', v: 1, date: todayKey(), profile: profile.doc, health: health.doc, days: days.docs })], name, { type: 'application/json' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); toast('Back-up gemaakt'); return; }
@@ -2887,7 +2887,7 @@ function toast(text, actionLabel, action) {
 function start(saved) {
   if (IN_CLAUDE || !ON_WEB) { startApp(saved); return; }
   installApp();
-  const waitBox = () => { const b = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Eton' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…')); $('#app').append(b); return b; };
+  const waitBox = () => { const b = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Voeding' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…')); $('#app').append(b); return b; };
   const recovery = new URLSearchParams(location.search).get('herstel');
   if (recovery) { hasBackend = true; waitBox(); showRecover(recovery); return; }
   if (session) {
@@ -2946,7 +2946,7 @@ function installApp() {
     h('meta', { name: 'theme-color', content: '#0c5a40' }),
     h('meta', { name: 'mobile-web-app-capable', content: 'yes' }),
     h('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }),
-    h('meta', { name: 'apple-mobile-web-app-title', content: 'Eton' }),
+    h('meta', { name: 'apple-mobile-web-app-title', content: 'Voeding' }),
     h('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' }));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

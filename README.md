@@ -1,5 +1,8 @@
 # Eton
 
+Voor de gebruiker heet deze app **Voeding**. Eton is de technische naam: de repository, de Worker, de opslag
+en de Opdracht *Eton Gewicht* houden die, want daar hangen de dagboeken en bestaande koppelingen aan.
+
 Een eenvoudig eetdagboek waar je tegen kunt praten. Je vertelt, typt of fotografeert
 wat je hebt gegeten; Eton schat de calorieën en macro's, laat zien wat je vandaag nog
 kunt eten en houdt je gewicht en weekvoortgang bij.
@@ -58,6 +61,8 @@ logt in met een eigen account en heeft een eigen dagboek.
 - Is de beheerder het wachtwoord kwijt, dan werkt een eenmalige **herstelcode** via *Wachtwoord vergeten?* op
   het inlogscherm. Zet in `wrangler.jsonc` bij `RECOVERY_HASH` de einddatum en de SHA-256 van een lange
   willekeurige code (nooit de code zelf), of zet de code als geheim `RECOVERY_CODE` bij Cloudflare.
+- E-mailadres (`POST /api/email`) en wachtwoord (`POST /api/password`) wijzig je met je huidige wachtwoord. Het
+  gezondheidsdashboard gebruikt dezelfde accounts en biedt allebei aan op zijn eigen pagina.
 - Wachtwoorden worden alleen als PBKDF2-hash bewaard. Niemand ziet het dagboek van een ander.
 
 #### Apple Health

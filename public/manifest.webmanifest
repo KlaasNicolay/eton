@@ -1,7 +1,7 @@
 {
-  "name": "Eton eetdagboek",
-  "short_name": "Eton",
-  "description": "Vertel of fotografeer wat je eet; Eton houdt je calorieën en macro's bij.",
+  "name": "Voeding",
+  "short_name": "Voeding",
+  "description": "Vertel of fotografeer wat je eet; de app houdt je calorieën en macro's bij.",
   "lang": "nl",
   "start_url": "./",
   "scope": "./",
