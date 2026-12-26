@@ -9,7 +9,7 @@ kunt eten en houdt je gewicht en weekvoortgang bij.
 
 ## Wat erin zit
 
-- **Dagboek**: calorie-ring (gegeten, over, doel), macrobalken, maaltijden, water en
+- **Dagboek**: wat je nog over hebt, tegels voor macro's en water, maaltijden en
   ideeën voor wat er nog past.
 - **Invoer**: inspreken, typen of een foto van je bord, eventueel met een toelichting
   zoals "de helft opgegeten". Je controleert de schatting voordat die in je dagboek komt.
@@ -18,6 +18,13 @@ kunt eten en houdt je gewicht en weekvoortgang bij.
   gewicht met een rustige trendlijn.
 - **Doelen**: gewicht, doelgewicht en tempo, een berekend of eigen caloriedoel en een
   eigen macroverdeling.
+
+## Vormgeving
+
+De app volgt de stijl van het gezondheidsdashboard (`index.html` in Health-Dashboard): dezelfde
+lettertypes, kleuren, conclusiekaart, tegels en zwevende tabs. Roze (`--food`) is de hoofdkleur, net als
+op de pagina Voeding daar. Verandert de stijl van het dashboard, pas dan de variabelen bovenin
+`public/index.html` mee aan.
 
 ## Twee manieren om het te gebruiken
 
