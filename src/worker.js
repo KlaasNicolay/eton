@@ -8,14 +8,15 @@
 // - /api/admin       voor de beheerder: Claude-sleutel, uitnodigingslink en leden
 // - /api/health      gewicht en beweging uit Apple Health, via de iPhone-app Health Auto Export of een
 //                    Opdracht, met een eigen koppellink
-// - /api/totals      dagtotalen voor het gezondheidsdashboard, met een eigen leessleutel
+// - /api/totals      dagtotalen voor het gezondheidsdashboard, met een eigen leessleutel (oude manier)
+// - Apps             ingang voor de andere apps van de beheerder, zonder sleutel en niet via internet
 // - al het andere komt uit de map public (de app zelf)
 //
 // Het eerste account wordt de beheerder. Daarna kan alleen iemand met de uitnodigingscode
 // een account maken, zodat vreemden niet op kosten van de beheerder Claude kunnen aanroepen.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { KEEP_DAYS, isAutoExport, parseAutoExport, mergeDays, mergeWorkouts } from './health-parser.js';
 import { dayTotals } from './totals.js';
 
@@ -135,6 +136,7 @@ export class Accounts extends DurableObject {
     return user && user.role === 'owner' ? user : null;
   }
 
+  async ownerId() { return (await this.db.get('owner')) || null; }
   async status() {
     return { setup: !!(await this.db.get('owner')) };
   }
@@ -576,6 +578,13 @@ function cleanWeights(list, keep = 60) {
   return [...byDate].map(([d, kg]) => ({ d, kg })).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-keep);
 }
 
+async function importAutoExport(env, uid, body) {
+  const { weights, days, workouts } = parseAutoExport(body);
+  const list = cleanWeights(weights, KEEP_DAYS);
+  const out = await diary(env, uid).importHealth(list, { days, workouts });
+  return { ok: true, wegingen: list.length, dagen: Object.keys(days).length, trainingen: workouts.length, added: out.added, changed: out.changed };
+}
+
 // Bij het vaste adres zit de sleutel in de header, bij een koppellink in het adres zelf.
 async function handleHealthHook(request, env, token, badKey = 403) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -585,12 +594,7 @@ async function handleHealthHook(request, env, token, badKey = 403) {
   if (raw.length > MAX_HEALTH) return json({ error: 'too_large', melding: 'Te veel gegevens in één keer. Zet Summarize Data aan en Include Route Data uit, of kies een kortere periode.' }, 413);
   let body = null;
   try { body = JSON.parse(raw); } catch { /* ook platte tekst is goed */ }
-  if (isAutoExport(body)) {
-    const { weights, days, workouts } = parseAutoExport(body);
-    const list = cleanWeights(weights, KEEP_DAYS);
-    const out = await diary(env, uid).importHealth(list, { days, workouts });
-    return json({ ok: true, wegingen: list.length, dagen: Object.keys(days).length, trainingen: workouts.length, added: out.added, changed: out.changed });
-  }
+  if (isAutoExport(body)) return json(await importAutoExport(env, uid, body));
   let found = [];
   if (body && typeof body === 'object') {
     // De Opdracht stuurt twee lijsten, regel voor regel bij elkaar: datums en waarden.
@@ -654,6 +658,9 @@ async function handleTotals(request, env, url) {
   const key = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   const uid = key && key.length <= 100 ? await accounts(env).readerUser(await sha256(key)) : null;
   if (!uid) return json({ error: 'bad_key' }, 401);
+  return totalsSince(env, uid, url);
+}
+async function totalsSince(env, uid, url) {
   const since = url.searchParams.get('since') || '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ error: 'bad_since' }, 400);
   const mine = diary(env, uid);
@@ -666,6 +673,27 @@ async function handleReadLink(request, env, user) {
   if (request.method === 'POST') return reply(await dir.readerCreate(user.id), 401);
   if (request.method === 'DELETE') return reply(await dir.readerRevoke(user.id), 401);
   return json({ error: 'method' }, 405);
+}
+
+// Voor de andere apps van de beheerder, zoals het dashboard. Alleen een Worker in hetzelfde
+// Cloudflare-account met een binding op deze ingang komt hier; via internet is hij niet te bereiken.
+// Daarom is er geen sleutel nodig. Het gaat altijd om de gegevens van de beheerder.
+export class Apps extends WorkerEntrypoint {
+  async fetch(request) {
+    const url = new URL(request.url), route = request.method + ' ' + url.pathname;
+    const uid = await accounts(this.env).ownerId();
+    if (!uid) return json({ error: 'no_owner' }, 409);
+    if (route === 'GET /totals') return totalsSince(this.env, uid, url);
+    if (route === 'POST /health') {                  // een levering van Health Auto Export, doorgegeven door het dashboard
+      const raw = await request.text();
+      if (raw.length > MAX_HEALTH) return json({ error: 'too_large' }, 413);
+      let body = null;
+      try { body = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { /* hieronder afgewezen */ }
+      if (!isAutoExport(body)) return json({ error: 'bad_json' }, 400);
+      return json(await importAutoExport(this.env, uid, body));
+    }
+    return json({ error: 'not_found' }, 404);
+  }
 }
 
 // Eén berekening afboeken: per persoon en in totaal is er een daglimiet.

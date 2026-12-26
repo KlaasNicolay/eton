@@ -111,15 +111,24 @@ De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewich
 - De Opdracht wordt gemaakt met `opdracht/maak-opdracht.py` en moet op een Mac worden ondertekend
   met `shortcuts sign` (zie het script). Na een wijziging: opnieuw maken, ondertekenen en committen.
 
-#### Dagtotalen voor het gezondheidsdashboard
+#### Koppeling met het gezondheidsdashboard
 
-Onder **Doelen → Dashboard** maak je een **leessleutel**. Daarmee haalt het gezondheidsdashboard
-(Health-Dashboard) dagtotalen op: `GET /api/totals?since=JJJJ-MM-DD`, met de header
-`Authorization: Bearer <sleutel>`. Het antwoord bevat per dag het aantal producten (`n`), `kcal`,
-`c`, `p`, `f` en `water`, plus de wegingen en het huidige doel. Namen van maaltijden zitten er niet in
-en de sleutel kan niets wijzigen. De server bewaart alleen een hash; een nieuwe sleutel maakt de oude
-ongeldig. `src/totals.js` rekent het doel uit met dezelfde regels als `goals()` in de pagina: pas ze
-samen aan, de test vergelijkt ze.
+Het dashboard (Health-Dashboard, Worker `trainen`) praat zonder sleutel met deze Worker, via de
+ingang `Apps` in `src/worker.js`. Alleen een Worker in hetzelfde Cloudflare-account met een binding
+op die ingang (`"service": "eton", "entrypoint": "Apps"`) komt daar; via internet is hij niet te
+bereiken. Hij werkt altijd met de gegevens van de beheerder. Hernoem of verwijder `Apps` niet: dan
+kan het dashboard niet meer online worden gezet. Een nieuwe app sluit op dezelfde manier aan.
+
+- `GET /totals?since=JJJJ-MM-DD`: per dag het aantal producten (`n`), `kcal`, `c`, `p`, `f` en
+  `water`, plus de wegingen en het huidige doel. Namen van maaltijden zitten er niet in.
+  `src/totals.js` rekent het doel uit met dezelfde regels als `goals()` in de pagina: pas ze samen
+  aan, de test vergelijkt ze.
+- `POST /health`: een levering van Health Auto Export die het dashboard doorgeeft. Zo stuurt de iPhone
+  van de beheerder alleen naar het dashboard. Rechtstreeks sturen met een eigen sleutel kan nog steeds,
+  en genodigden doen het altijd zo. Komt dezelfde levering twee keer binnen, dan verandert er niets.
+
+De oude manier, `GET /api/totals` met een leessleutel, werkt nog voor sleutels die al gemaakt zijn.
+De app maakt er geen nieuwe meer.
 
 #### Back-up
 
