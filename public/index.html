@@ -1561,12 +1561,11 @@ function renderGoals() {
           u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Apple Health' }),
-        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Voeding komen, met de app Health Auto Export op je iPhone.' }),
-        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
-      kids.push(h('section', { class: 'card stackf' },
+        h('p', { class: 'small muted', text: u.role === 'owner' ? 'Je gewicht, beweging, slaap en trainingen komen vanzelf mee uit je dashboard.' : 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Voeding komen, met de app Health Auto Export op je iPhone.' }),
+        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, u.role === 'owner' ? 'Bekijken' : 'Koppeling instellen'))));
+      if (u.role === 'owner') kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Dashboard' }),
-        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier.' }),
-        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openReader }, 'Dashboard koppelen'))));
+        h('p', { class: 'small muted', text: 'Je gezondheidsdashboard leest je dagtotalen vanzelf: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier. Uitzetten kan in het dashboard, bij Gegevens.' })));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
@@ -2632,6 +2631,7 @@ async function openHealth() {
   catch (e) { if (sheetMode === 'account') sheet.querySelector('.sheet-body').replaceChildren(h('p', { class: 'status err', text: authMessage(e) })); return; }
   if (sheetMode !== 'account') return;
   const body = sheet.querySelector('.sheet-body');
+  const owner = session.user.role === 'owner';      // het dashboard geeft de gegevens van de beheerder vanzelf door
   let token = '';
   const msg = h('div', { class: 'status muted', 'aria-live': 'polite' });
   const say = (text, err) => { msg.className = 'status ' + (err ? 'err' : 'muted'); msg.textContent = text; };
@@ -2705,7 +2705,7 @@ async function openHealth() {
   // Zolang dit scherm open is, kijkt Eton zelf of er iets binnenkomt.
   const watch = setInterval(() => {
     if (!body.isConnected || sheetMode !== 'account') { clearInterval(watch); return; }
-    if (data.active && document.visibilityState === 'visible') refresh().catch(() => {});
+    if ((data.active || owner) && document.visibilityState === 'visible') refresh().catch(() => {});
   }, 20000);
   const when = t => dateLabel(keyOf(new Date(t))).toLowerCase() + ' om ' + new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   const received = () => {
@@ -2725,26 +2725,37 @@ async function openHealth() {
 
   const paint = () => {
     const parts = [], rows = received(), t = Math.max(data.auto || 0, data.last || 0);
-    parts.push(h('section', { class: 'stackf' },
-      h('p', { class: 'small', text: 'Voeding kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Voeding, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.' }),
-      t ? h('p', { class: 'small', text: 'Laatst ontvangen: ' + when(t) + (data.auto ? '' : ', via de opdracht') + '.' }) : null,
-      rows.length ? h('ul', { class: 'small', style: 'padding-left:20px;margin:0' }, rows.map(text => h('li', { text }))) : null,
-      data.active && !t ? h('p', { class: 'small', text: 'Er is nog niets binnengekomen.' }) : null,
+    const intro = owner
+      ? 'Je gewicht, beweging, slaap en trainingen komen vanzelf uit je dashboard. Health Auto Export hoeft dus alleen naar het dashboard te sturen; een sleutel voor Voeding is niet nodig.'
+      : 'Voeding kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Voeding, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.';
+    const checkBtn = data.active || owner ? h('button', { type: 'button', class: 'btn sm ghost', onclick: check }, 'Is er iets binnen?') : null;
+    const keyParts = [
       h('div', { class: 'chips' },
         token ? null
           : data.active ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Nieuwe sleutel maken'), 'Oude sleutel vervalt. Zeker?', makeLink)
           : h('button', { type: 'button', class: 'btn sm', onclick: makeLink }, 'Sleutel maken'),
-        data.active ? h('button', { type: 'button', class: 'btn sm ghost', onclick: check }, 'Is er iets binnen?') : null),
+        owner ? null : checkBtn),
       copyRow('Adres (URL)', healthAddress(), 'Adres'),
       token && !shortcutReady ? copyRow('Sleutel (header Authorization)', 'Bearer ' + token, 'Sleutel') : null,
-      token && !shortcutReady ? h('p', { class: 'small muted', text: 'Je ziet de sleutel maar één keer. Deel hem met niemand.' }) : null,
-      msg));
-    parts.push(h('section', { class: 'stackf' },
+      token && !shortcutReady ? h('p', { class: 'small muted', text: 'Je ziet de sleutel maar één keer. Deel hem met niemand.' }) : null];
+    const setup = h('section', { class: 'stackf' },
       h('h3', { text: 'Instellen op je iPhone' }), autoExportSteps(),
-      h('p', { class: 'small muted', text: 'Zet voor Health Auto Export ook “Ververs op achtergrond” aan bij de iPhone-instellingen. Zet energiebesparing uit. Met een vergrendelde iPhone kan de app niets lezen, dus ’s nachts komt er vaak niets. Mis je dagen, vul ze dan aan met Manual Upload.' })));
+      h('p', { class: 'small muted', text: 'Zet voor Health Auto Export ook “Ververs op achtergrond” aan bij de iPhone-instellingen. Zet energiebesparing uit. Met een vergrendelde iPhone kan de app niets lezen, dus ’s nachts komt er vaak niets. Mis je dagen, vul ze dan aan met Manual Upload.' }));
+    parts.push(h('section', { class: 'stackf' },
+      h('p', { class: 'small', text: intro }),
+      t ? h('p', { class: 'small', text: 'Laatst ontvangen: ' + when(t) + (data.auto ? '' : ', via de opdracht') + '.' }) : null,
+      rows.length ? h('ul', { class: 'small', style: 'padding-left:20px;margin:0' }, rows.map(text => h('li', { text }))) : null,
+      (data.active || owner) && !t ? h('p', { class: 'small', text: 'Er is nog niets binnengekomen.' }) : null,
+      owner ? h('div', { class: 'chips' }, checkBtn) : keyParts,
+      msg));
+    parts.push(owner
+      ? h('details', { class: 'small', open: !!token && !shortcutReady },
+          h('summary', { text: 'Toch rechtstreeks naar Voeding sturen?' }),
+          h('div', { class: 'stackf', style: 'margin-top:8px' }, keyParts, setup))
+      : setup);
     if (data.active) {
       parts.push(h('div', { class: 'chips' },
-        armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', async () => {
+        armed(h('button', { type: 'button', class: 'btn sm plain' }, owner ? 'Rechtstreekse koppeling verbreken' : 'Koppeling verbreken'), 'Zeker weten?', async () => {
           try { await api('DELETE', '/health-link'); data.active = false; token = ''; paint(); say('Koppeling verbroken. Wat al binnen is, blijft staan.'); }
           catch (e) { say(authMessage(e), true); }
         })));
@@ -2767,42 +2778,6 @@ async function openHealth() {
   };
   paint();
 }
-/* ---- Leessleutel voor het gezondheidsdashboard ---- */
-async function openReader() {
-  accountSheet('Dashboard koppelen', h('p', { class: 'muted', text: 'Laden…' }));
-  const body = sheet.querySelector('.sheet-body');
-  let data;
-  try { data = await api('GET', '/read-link'); }
-  catch (e) { body.replaceChildren(h('p', { class: 'status err', text: authMessage(e) })); return; }
-  let key = '';
-  const msg = h('div', { class: 'status muted', 'aria-live': 'polite' });
-  const say = (text, err) => { msg.className = 'status ' + (err ? 'err' : 'muted'); msg.textContent = text; };
-  const make = async () => {
-    say('Even geduld…');
-    try { key = (await api('POST', '/read-link')).key; data.active = true; paint(); say(''); }
-    catch (e) { say(authMessage(e), true); }
-  };
-  const stop = async () => {
-    try { await api('DELETE', '/read-link'); data.active = false; key = ''; paint(); say('Koppeling verbroken.'); }
-    catch (e) { say(authMessage(e), true); }
-  };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(key); say('Sleutel gekopieerd.'); }
-    catch (e) { say('Kopiëren lukte niet. Houd de tekst ingedrukt en kies Kopieer.', true); }
-  };
-  const paint = () => body.replaceChildren(h('section', { class: 'stackf' },
-    h('p', { class: 'small', text: 'Met deze sleutel kan je dashboard alleen dagtotalen lezen. Het kan niets wijzigen en ziet niet wat je at.' }),
-    key ? h('div', { class: 'copybox', text: key }) : null,
-    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding. Je ziet hem maar één keer.' }) : null,
-    h('div', { class: 'chips' },
-      key ? h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Sleutel kopiëren')
-        : data.active ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Nieuwe sleutel maken'), 'Oude sleutel vervalt. Zeker?', make)
-        : h('button', { type: 'button', class: 'btn sm', onclick: make }, 'Sleutel maken'),
-      data.active ? armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', stop) : null),
-    msg));
-  paint();
-}
-
 /* ---- Back-up: alles wat de server van je bewaart, in één bestand ---- */
 async function saveBackup(ev) {
   const btn = ev.currentTarget;
