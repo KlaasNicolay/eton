@@ -14,7 +14,7 @@
      voedingskleur, een grote kop en één conclusiekaart, daaronder getinte tegels en dan de details.
      Onderin zweven de invoerbalk en de tabs. Op een breed scherm staan de tabs bovenaan, in twee kolommen.
      De kleuren zijn die van het dashboard (index.html in Health-Dashboard): pas ze samen aan. */
-  --bg: #EEF1EA; --surface: #FAFBF7; --sunk: #E6EAE1; --ink: #14231F; --muted: #56655F; --line: #D5DCD2;
+  --bg: #F8F1DC; --surface: #FEFCF4; --sunk: #EFE7CD; --ink: #28200D; --muted: #675C41; --line: #E1D6B6;
   --sun: #FFC83D; --on-sun: #14231F;
   --food: #c4479c; --food-ink: #8C2A6D; --heart: #257de0; --heart-ink: #175CAD;
   --train: #f47230; --calm: #e0a100; --load: #0b9db3; --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; --crit-ink: #A3271B;
@@ -25,14 +25,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0E1715; --surface: #16221F; --sunk: #1D2C28; --ink: #E8EEE8; --muted: #95A59E; --line: #2A3B36;
+    --bg: #19130A; --surface: #251D0F; --sunk: #322816; --ink: #F3EDDE; --muted: #B0A488; --line: #483B20;
     --food: #d95fb2; --food-ink: #F7A3DB; --heart: #338ced; --heart-ink: #7DB8FF;
     --train: #e76624; --calm: #e3b43a; --load: #22b8cf; --crit-ink: #FF9C8F;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0E1715; --surface: #16221F; --sunk: #1D2C28; --ink: #E8EEE8; --muted: #95A59E; --line: #2A3B36;
+  --bg: #19130A; --surface: #251D0F; --sunk: #322816; --ink: #F3EDDE; --muted: #B0A488; --line: #483B20;
   --food: #d95fb2; --food-ink: #F7A3DB; --heart: #338ced; --heart-ink: #7DB8FF;
   --train: #e76624; --calm: #e3b43a; --load: #22b8cf; --crit-ink: #FF9C8F;
   color-scheme: dark;
@@ -64,7 +64,7 @@ a { color: inherit; }
 #view-voortgang, #view-doelen { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 .view::before {
   content: ""; position: fixed; inset: 0 0 auto; height: 460px; z-index: -1; pointer-events: none;
-  background: linear-gradient(color-mix(in srgb, var(--food) 20%, transparent), transparent);
+  background: linear-gradient(color-mix(in srgb, var(--sun) 28%, transparent), transparent);
 }
 .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .day-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -279,7 +279,7 @@ details summary { cursor: pointer; }
 /* ---------- Inloggen (alleen de eigen app) ---------- */
 #auth {
   position: fixed; inset: 0; z-index: 30; overflow-y: auto;
-  background: linear-gradient(color-mix(in srgb, var(--food) 20%, transparent), transparent 460px) var(--bg);
+  background: linear-gradient(color-mix(in srgb, var(--sun) 28%, transparent), transparent 460px) var(--bg);
   display: flex; flex-direction: column; align-items: center; gap: 18px;
   padding: calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
 }
@@ -2884,8 +2884,8 @@ function installApp() {
     h('link', { rel: 'manifest', href: 'manifest.webmanifest' }),
     h('link', { rel: 'apple-touch-icon', href: 'icons/apple-touch-icon.png' }),
     h('link', { rel: 'icon', href: 'icons/icon-192.png' }),
-    h('meta', { name: 'theme-color', content: '#EEF1EA', media: '(prefers-color-scheme: light)' }),
-    h('meta', { name: 'theme-color', content: '#0E1715', media: '(prefers-color-scheme: dark)' }),
+    h('meta', { name: 'theme-color', content: '#F8F1DC', media: '(prefers-color-scheme: light)' }),
+    h('meta', { name: 'theme-color', content: '#19130A', media: '(prefers-color-scheme: dark)' }),
     h('meta', { name: 'mobile-web-app-capable', content: 'yes' }),
     h('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }),
     h('meta', { name: 'apple-mobile-web-app-title', content: 'Voeding' }),
