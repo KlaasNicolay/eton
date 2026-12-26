@@ -14,10 +14,12 @@ kunt eten en houdt je gewicht en weekvoortgang bij.
 - **De plus** in het midden van de tabbalk, op elke pagina: vaste keuzes bij de maaltijd van nu, inspreken, typen of een foto van je bord, eventueel met een toelichting
   zoals "de helft opgegeten". Je controleert de schatting voordat die in je dagboek komt.
 - **Trends**: je gemiddelden naast de periode ervoor (7 dagen, 30 dagen of dit jaar), twaalf weken
-  calorieën, je weekdagen en maaltijden, en je gewicht met een rustige trendlijn. De app haalt hiervoor
-  de dagen vanaf 1 januari vorig jaar op, pas als je de pagina opent.
-- **Week** (`#voortgang`): een weekreview (wat je gewicht volgens je calorieën had moeten doen en wat
-  het echt deed), calorieën van de laatste 7 dagen en je macroverdeling tegenover je doel.
+  calorieën, je weekdagen en maaltijden. Een tik op een tegel zoomt in, bijvoorbeeld op eiwit: per dag
+  of maand tegenover je doel, per maaltijd en per product. De app haalt hiervoor de dagen vanaf
+  1 januari vorig jaar op, pas als je de pagina opent.
+- **Voortgang**: hoe ver je bent naar je doelgewicht en in welk tempo, hoe vaak je je doelen haalde, je
+  gewicht met een rustige trendlijn, een weekreview (wat je gewicht volgens je calorieën had moeten doen
+  en wat het echt deed), calorieën van de laatste 7 dagen en je macroverdeling.
 - **Profiel** (`#doelen`): gewicht, doelgewicht en tempo, een berekend of eigen caloriedoel, een
   eigen macroverdeling, je account en je gegevens.
 
@@ -94,7 +96,7 @@ Google Drive ertussen, omdat Eton een eigen server heeft.
   slaap en trainingen worden bewaard; de rest wordt genegeerd.
 - Samenvoegen: per veld wint de nieuwe waarde, een nacht wordt als geheel vervangen, en trainingen
   worden vervangen binnen de periode van het bestand. Twee keer hetzelfde sturen verandert niets.
-- Het totale verbruik (actief + rust) staat onder **Week** en telt niet mee in het caloriedoel,
+- Het totale verbruik (actief + rust) staat onder **Voortgang** en telt niet mee in het caloriedoel,
   want dat rekent al met je activiteitsniveau. Calorieën van trainingen zitten al in het actieve deel.
 
 De gratis **Opdracht** (Shortcuts) bestaat ook nog, maar stuurt alleen je gewicht:
