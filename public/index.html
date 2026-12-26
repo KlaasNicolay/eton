@@ -12,8 +12,9 @@
 :root {
   /* Layout: dezelfde vormgeving als het gezondheidsdashboard. Elke pagina begint met een gloed in de
      voedingskleur, een grote kop en één conclusiekaart, daaronder getinte tegels en dan de details.
-     Onderin zweven de invoerbalk en de tabs. Op een breed scherm staan de tabs bovenaan, in twee kolommen.
-     De kleuren zijn die van het dashboard (index.html in Health-Dashboard): pas ze samen aan. */
+     Onderin zweeft de tabbalk met de plus in het midden, net als in de trainingsapp. Op een breed scherm
+     staat die bovenaan, in twee kolommen. De accentkleuren zijn die van het dashboard (index.html in
+     Health-Dashboard): pas ze samen aan. De gele achtergrond en de gele plus zijn van deze app. */
   --bg: #F8F1DC; --surface: #FEFCF4; --sunk: #EFE7CD; --ink: #28200D; --muted: #675C41; --line: #E1D6B6;
   --sun: #FFC83D; --on-sun: #14231F;
   --food: #c4479c; --food-ink: #8C2A6D; --heart: #257de0; --heart-ink: #175CAD;
@@ -59,9 +60,8 @@ a { color: inherit; }
 #scroller { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .view {
   display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1040px; margin: 0 auto;
-  padding: calc(20px + env(safe-area-inset-top)) 16px calc(176px + env(safe-area-inset-bottom));
+  padding: calc(20px + env(safe-area-inset-top)) 16px calc(116px + env(safe-area-inset-bottom));
 }
-#view-voortgang, #view-doelen { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 .view::before {
   content: ""; position: fixed; inset: 0 0 auto; height: 460px; z-index: -1; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--sun) 28%, transparent), transparent);
@@ -161,40 +161,62 @@ a { color: inherit; }
 .entry .kcal { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 .entry .kcal small { font-weight: 400; color: var(--muted); font-size: 12px; }
 
-/* ---------- Zwevende invoerbalk en tabs ---------- */
-#dock { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
-#dock > * { pointer-events: auto; }
-#composer { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 520px; padding: 6px 6px 6px 20px; border-radius: 999px; background: var(--ink); color: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
-#composer-text { flex: 1; text-align: left; font-weight: 600; min-height: 44px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#composer-photo, #composer-go { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-#composer-go { background: var(--food); color: #fff; }
-#composer :focus-visible { outline-color: var(--surface); outline-offset: -3px; }
-nav.tabs { display: flex; gap: 2px; padding: 5px; border-radius: 24px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }
+/* ---------- Zwevende tabbalk ---------- */
+nav.tabs { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 2px; padding: 5px; border-radius: 24px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   nav.tabs { background: color-mix(in srgb, var(--surface) 68%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); }
 }
-nav.tabs a { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; min-width: clamp(84px, 25vw, 104px); border-radius: 19px; color: color-mix(in srgb, var(--ink) 74%, transparent); text-decoration: none; font-weight: 700; font-size: 11px; white-space: nowrap; }
+nav.tabs a { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; width: min(70px, 17.5vw); border-radius: 19px; color: color-mix(in srgb, var(--ink) 74%, transparent); text-decoration: none; font-weight: 700; font-size: 11px; white-space: nowrap; }
 nav.tabs a svg { width: 17px; height: 17px; }
 nav.tabs a[aria-current="page"] { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
 nav.tabs a:focus-visible { outline-offset: -2px; }
+#add { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none; align-self: center; width: 64px; height: 64px; margin: -14px 3px -4px; border-radius: 50%; background: var(--sun); color: var(--on-sun); font-weight: 700; font-size: 14px; box-shadow: 0 6px 18px color-mix(in srgb, var(--sun) 45%, transparent); }
+#add svg { width: 28px; height: 28px; }
+#add span { display: none; }
 
-/* ---------- Voortgang ---------- */
+/* De week in de kaart bovenaan: per dag een ring met hoeveel van je doel je at. */
+.wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 4px 0 2px; }
+.wk-d { display: flex; flex-direction: column; align-items: center; gap: 6px; border-radius: 12px; }
+.wk-d small { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.wk-d i { width: 100%; max-width: 42px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--r, var(--c)) var(--p), color-mix(in srgb, var(--ink) 13%, transparent) 0); font-style: normal; }
+.wk-d i b { width: calc(100% - 9px); height: calc(100% - 9px); border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 15%, var(--surface)); font-family: var(--font-display); font-stretch: 80%; font-size: 15px; font-weight: 800; }
+.wk-d.over { --r: var(--calm); }
+.wk-d[aria-pressed="true"] small { color: var(--ink); }
+.wk-d[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.wk-d:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Trends ---------- */
+.sect { font-size: 24px; font-weight: 800; line-height: 1.1; margin: 10px 0 0; }
+@media (max-width: 979px) { .ov-tiles.many > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.tr .big { font-size: clamp(28px, 8.4vw, 36px); }
+.tr .ar { font-size: .72em; margin-right: 4px; }
+.tr .eq { font-size: .72em; }
+.spark { display: block; width: 100%; max-width: 190px; height: auto; margin-top: 2px; overflow: visible; }
+.spark path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.spark circle { fill: var(--c); }
+.meal-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.meal-row b { font-weight: 700; }
+.meal-row .ob { grid-column: 1 / -1; }
+
+/* ---------- Week ---------- */
 .key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .key i { width: 14px; height: 0; border-top: 2px solid var(--muted); display: inline-block; }
 .week-plot { position: relative; height: 150px; margin-top: 22px; border-bottom: 1px solid var(--line); }
-.week-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+.week-cols { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .week-col { position: relative; height: 100%; border-radius: 10px 10px 0 0; }
 .week-col:hover, .week-col[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.week-col .wbar { position: absolute; left: 50%; bottom: 0; width: 24px; margin-left: -12px; border-radius: 6px 6px 0 0; background: var(--food); min-height: 2px; }
+.week-col .wbar { position: absolute; left: 50%; bottom: 0; width: min(24px, 68%); transform: translateX(-50%); border-radius: 6px 6px 0 0; background: var(--food); min-height: 2px; }
 .week-col.over .wbar { background: var(--calm); }
 .week-col.empty .wbar { background: var(--line); }
 .week-col .wval { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .goal-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--muted); pointer-events: none; }
-.week-labels { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 6px; }
+.week-labels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 6px; }
 .week-labels span { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .week-labels span.sel { color: var(--ink); }
 .readout { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
 .readout b { font-variant-numeric: tabular-nums; }
+
+.week-labels span { display: flex; justify-content: center; white-space: nowrap; }
 
 /* Weekreview */
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -328,6 +350,7 @@ details summary { cursor: pointer; }
 .heard-photo img { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex: none; }
 .speak .btn { flex: 1; min-height: 56px; font-size: 16px; }
 .partial { min-height: 20px; font-size: 14px; color: var(--muted); font-style: italic; }
+.partial:empty, .status:empty { display: none; }
 .status { font-size: 14px; }
 .status.err { color: var(--crit-ink); }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
@@ -349,8 +372,14 @@ details summary { cursor: pointer; }
 .idea b { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .idea .what span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
+.quick { list-style: none; margin: 0; padding: 0; }
+.quick button { width: 100%; min-height: 48px; display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; align-items: center; gap: 10px; text-align: left; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.quick li:first-child button { border-top: 0; }
+.quick b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick small { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 #toast {
-  position: absolute; left: 16px; right: 16px; bottom: calc(152px + env(safe-area-inset-bottom)); z-index: 20; max-width: 520px; margin: 0 auto;
+  position: absolute; left: 16px; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 20; max-width: 520px; margin: 0 auto;
   background: var(--ink); color: var(--surface); border-radius: 18px; padding: 12px 16px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 14px; font-weight: 600;
@@ -364,12 +393,14 @@ details summary { cursor: pointer; }
   .cols > * { break-inside: avoid; margin-bottom: 12px; }
 }
 @media (min-width: 980px) {
-  .view { padding-top: 80px; padding-bottom: 112px !important; }
-  #dock { display: contents; }
-  #composer { position: absolute; z-index: 5; left: 0; right: 0; bottom: 20px; margin: 0 auto; }
-  nav.tabs { position: absolute; z-index: 5; top: 10px; left: 50%; transform: translateX(-50%); border-radius: 999px; gap: 4px; }
-  nav.tabs a { flex-direction: row; gap: 7px; padding: 9px 14px; min-width: 0; border-radius: 999px; font-size: 14px; }
-  #toast { bottom: 96px; }
+  .view { padding-top: 80px; padding-bottom: 40px; }
+  .ov-tiles.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  nav.tabs { bottom: auto; top: 10px; border-radius: 999px; gap: 4px; }
+  nav.tabs a { flex-direction: row; gap: 7px; padding: 9px 14px; width: auto; border-radius: 999px; font-size: 14px; }
+  #add { width: auto; height: auto; padding: 9px 18px; margin: 0 4px; border-radius: 999px; }
+  #add svg { width: 19px; height: 19px; }
+  #add span { display: inline; }
+  #toast { bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -381,7 +412,7 @@ details summary { cursor: pointer; }
   <main id="scroller">
 
     <!-- Dagboek -->
-    <section class="view" id="view-dagboek" aria-label="Dagboek">
+    <section class="view" id="view-dagboek" aria-label="Vandaag">
       <header class="ov-h">
         <div class="page-h"><span class="kicker" id="date-kicker"></span><h1 id="date-label">vandaag</h1></div>
         <div class="ov-nav">
@@ -396,31 +427,32 @@ details summary { cursor: pointer; }
       </div>
     </section>
 
-    <!-- Voortgang -->
-    <section class="view" id="view-voortgang" aria-label="Voortgang" hidden>
-      <header class="ov-h"><div class="page-h"><span class="kicker">Week en gewicht</span><h1>Voortgang</h1></div></header>
+    <!-- Trends -->
+    <section class="view" id="view-trends" aria-label="Trends" hidden>
+      <header class="ov-h"><div class="page-h"><span class="kicker">Hoe het zich ontwikkelt</span><h1>Trends</h1></div></header>
+      <div class="stack" id="trends-body"></div>
+    </section>
+
+    <!-- Week -->
+    <section class="view" id="view-voortgang" aria-label="Week" hidden>
+      <header class="ov-h"><div class="page-h"><span class="kicker">Doet je gewicht wat je eet?</span><h1>Week</h1></div></header>
       <div class="stack cols" id="progress-body"></div>
     </section>
 
-    <!-- Doelen -->
-    <section class="view" id="view-doelen" aria-label="Doelen" hidden>
-      <header class="ov-h"><div class="page-h"><span class="kicker">Instellen</span><h1>Doelen</h1></div></header>
+    <!-- Profiel -->
+    <section class="view" id="view-doelen" aria-label="Profiel" hidden>
+      <header class="ov-h"><div class="page-h"><span class="kicker">Jij en je doelen</span><h1>Profiel</h1></div></header>
       <div class="stack cols" id="goals-body"></div>
     </section>
   </main>
 
-  <div id="dock">
-    <div id="composer">
-      <button type="button" id="composer-text">Vertel wat je hebt gegeten…</button>
-      <button type="button" id="composer-photo" aria-label="Foto van je eten toevoegen" hidden></button>
-      <button type="button" id="composer-go" aria-label="Eten toevoegen"></button>
-    </div>
-    <nav class="tabs" aria-label="Onderdelen">
-      <a href="#dagboek" data-view="dagboek"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M10 8h5M10 12h5"/></svg>Dagboek</a>
-      <a href="#voortgang" data-view="voortgang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Voortgang</a>
-      <a href="#doelen" data-view="doelen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6" fill="currentColor"/></svg>Doelen</a>
-    </nav>
-  </div>
+  <nav class="tabs" aria-label="Onderdelen">
+    <a href="#dagboek" data-view="dagboek"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5.5S15.5 3 17 3z"/></svg>Vandaag</a>
+    <a href="#trends" data-view="trends"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trends</a>
+    <button type="button" id="add" aria-label="Eten toevoegen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Toevoegen</span></button>
+    <a href="#voortgang" data-view="voortgang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v15H4zM4 10.5h16M8.5 3v4M15.5 3v4"/></svg>Week</a>
+    <a href="#doelen" data-view="doelen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>Profiel</a>
+  </nav>
 
   <div id="backdrop" hidden></div>
   <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" hidden></div>
@@ -468,6 +500,7 @@ const ICONS = {
   minus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
   fork: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5.500S15.500 3 17 3z"/></svg>',
   chart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  trend: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>',
   target: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/></svg>',
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/></svg>',
 };
@@ -485,6 +518,7 @@ const keyOf = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d
 const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const todayKey = () => keyOf(new Date());
+const mondayOf = k => addDays(k, -((fromKey(k).getDay() + 6) % 7));
 const isDateKey = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k);
 
 const NF = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 });
@@ -749,6 +783,7 @@ async function pull() {
     saveLocal();
     if (changed) renderAll(true);
     if (dirty.size) flush();
+    if (view === 'trends') loadHistory();        // de app kan met Trends openen, voordat er verbinding was
   } catch (e) { syncState = 'error'; }
   updateSyncNote();
 }
@@ -906,7 +941,7 @@ const signOf = v => v == null || Math.abs(v) < NOTABLE_KG ? 0 : Math.sign(v);
 // moeten doen en wat de trendlijn echt deed. Vandaag telt niet mee, want die dag is nog niet klaar.
 function weekReviews() {
   const today = todayKey(), ws = S.profile.weights, trend = weightTrend(ws);
-  const monday = addDays(today, -((fromKey(today).getDay() + 6) % 7));
+  const monday = mondayOf(today);
   const out = [];
   for (let i = 0; i <= WEEKS_BACK; i++) {
     const start = addDays(monday, -7 * i), from = dayNr(start);
@@ -952,7 +987,8 @@ function weekReviews() {
 /* =====================================================================
    Navigatie
    ===================================================================== */
-const VIEWS = ['dagboek', 'voortgang', 'doelen'];
+// Volgorde van de tabs. De namen staan in het adres; op het scherm heten ze Vandaag, Trends, Week en Profiel.
+const VIEWS = ['dagboek', 'trends', 'voortgang', 'doelen'];
 let view = 'dagboek';
 let followToday = true;
 let pickedDate = todayKey();
@@ -964,10 +1000,10 @@ function showView(name, fromHash) {
   document.querySelectorAll('nav.tabs a').forEach(a => {
     if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  $('#composer').hidden = view !== 'dagboek';
   if (!fromHash) { try { if (location.hash !== '#' + view) location.hash = view; } catch (e) {} }
   $('#scroller').scrollTop = 0;
   renderAll(false);
+  if (view === 'trends') loadHistory();
 }
 function setDate(date) {
   const today = todayKey();
@@ -986,6 +1022,7 @@ function dateLabel(k) {
 
 function renderAll(fromSync) {
   if (view === 'dagboek') renderDiary();
+  else if (view === 'trends') renderTrends();
   else if (view === 'voortgang') renderProgress();
   else if (view === 'doelen') {
     // Niet opnieuw opbouwen terwijl iemand in een veld typt.
@@ -1071,6 +1108,18 @@ function renderDiary() {
   $('#day-meals').replaceChildren(...kids);
 }
 
+// De week van de gekozen dag. Een tik opent die dag.
+function weekStrip(date, today, g) {
+  const monday = mondayOf(date);
+  return h('div', { class: 'wk-days', role: 'group', 'aria-label': 'Dagen van deze week' }, Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(monday, i), day = getDay(d), kcal = totals(day).kcal;
+    return h('button', { type: 'button', class: 'wk-d' + (kcal > g.kcal + 60 ? ' over' : ''), disabled: d > today, 'aria-pressed': String(d === date),
+      'aria-label': DF_LONG.format(fromKey(d)) + (d > today ? '' : ': ' + (day.entries.length ? fmt(kcal) + ' kcal' : 'niets gelogd')),
+      style: '--p:' + clamp(Math.round(kcal / g.kcal * 100), 0, 100) + '%', onclick: () => setDate(d) },
+      h('small', { text: DF_WD.format(fromKey(d)).replace('.', '') }), h('i', {}, h('b', { text: String(fromKey(d).getDate()) })));
+  }));
+}
+
 function dayCard(date, today, day, g, t, left) {
   const now = date === today, some = day.entries.length > 0, near = some && Math.abs(left) < 60;
   const title = !some && !now ? 'Niets gelogd.'
@@ -1081,9 +1130,10 @@ function dayCard(date, today, day, g, t, left) {
   card.append(some ? h('p', {}, h('b', { text: fmt(t.kcal) + ' kcal' }), ' gegeten, je doel is ' + fmt(g.kcal) + '.')
     : h('p', { text: now ? 'Vertel, typ of fotografeer wat je eet. Je doel is ' + fmt(g.kcal) + ' kcal.' : 'Op deze dag staat nog niets in je dagboek.' }));
   if (some) card.append(bar(t.kcal / g.kcal * 100, 'lg'));
+  card.append(weekStrip(date, today, g));
   if (!now) return card;
   if (left <= -60) {
-    card.append(h('p', { class: 'small muted', text: 'Eén dag maakt weinig uit; kijk in Voortgang naar je weekgemiddelde.' }));
+    card.append(h('p', { class: 'small muted', text: 'Eén dag maakt weinig uit; kijk bij Week naar je gemiddelde.' }));
     return card;
   }
   if (left < 60) return card;
@@ -1097,7 +1147,7 @@ function dayCard(date, today, day, g, t, left) {
 }
 
 /* =====================================================================
-   Voortgang
+   Week
    ===================================================================== */
 let weekSel = null;
 let weightSpan = 91;           // periode in de gewichtsgrafiek, in dagen
@@ -1205,10 +1255,10 @@ function reviewCard() {
         h('span', { class: 'num', text: signed(r.real) + (r.real == null ? '' : ' kg') }),
         h('span', { class: 'sub', text: 'volgens je trendlijn, ' + plural(r.weighed, 'weging', 'wegingen') }))));
   if (!S.profile.weights.length) {
-    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan de app rekenen.' }));
+    card.append(h('p', {}, h('button', { type: 'button', class: 'linkbtn', onclick: openWeight }, 'Log eerst je gewicht'), '. Dan kan de app rekenen.'));
   } else if (!r.tdee) {
     card.append(h('p', {}, 'De app kent je verbruik nog niet. ',
-      h('button', { type: 'button', class: 'linkbtn', onclick: () => showView('doelen') }, 'Vul je gegevens in bij Doelen'), '.'));
+      h('button', { type: 'button', class: 'linkbtn', onclick: () => showView('doelen') }, 'Vul je gegevens in bij Profiel'), '.'));
   }
   if (text) card.append(h('p', { text }));
 
@@ -1267,6 +1317,19 @@ function movesCard() {
       h('span', { class: 'muted', text: [fmt(w.min) + ' min', w.km ? fmt1(w.km) + ' km' : '', w.kcal ? fmt(w.kcal) + ' kcal' : ''].filter(Boolean).join(' · ') })))) : null,
     h('p', { class: 'small muted', text: 'Uit Apple Health. Dit verandert je caloriedoel niet, want dat rekent al met hoe actief je bent.' }));
 }
+// Staven met de doellijn erdoor; een tik kiest een staaf. items: key, label, v (kcal, of null als er niets gelogd is) en say.
+function barPlot(items, goal, sel, onPick) {
+  const max = Math.max(goal, ...items.map(x => x.v || 0)) * 1.08;
+  return h('div', {}, h('div', { class: 'week-plot' },
+    h('div', { class: 'goal-line', style: 'bottom:' + goal / max * 100 + '%' }),
+    h('div', { class: 'week-cols' }, items.map(x => {
+      const pct = (x.v || 0) / max * 100, on = x.key === sel;
+      return h('button', { type: 'button', class: 'week-col' + (x.v == null ? ' empty' : x.v > goal ? ' over' : ''), 'aria-pressed': String(on), 'aria-label': x.say, onclick: () => onPick(x.key) },
+        h('span', { class: 'wbar', style: 'height:' + pct + '%' }),
+        on && x.v != null ? h('span', { class: 'wval', style: 'bottom:calc(' + pct + '% + 4px)', text: fmt(x.v) }) : null);
+    }))),
+    h('div', { class: 'week-labels' }, items.map(x => h('span', { class: x.key === sel ? 'sel' : null, text: x.label }))));
+}
 function renderProgress() {
   const today = todayKey(), g = goals();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
@@ -1289,29 +1352,14 @@ function renderProgress() {
 
   /* -- Week -- */
   if (!weekSel || !days.includes(weekSel)) weekSel = today;
-  const max = Math.max(g.kcal, ...data.map(x => x.t.kcal)) * 1.08;
   const sel = data.find(x => x.d === weekSel);
   const selDiff = g.kcal - sel.t.kcal;
   kids.push(h('section', { class: 'card' },
     h('div', { class: 'card-head', style: 'margin-bottom:0' },
       h('h2', { text: 'Calorieën, laatste 7 dagen' }),
       h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt(g.kcal))),
-    h('div', { class: 'week-plot' },
-      h('div', { class: 'goal-line', style: 'bottom:' + (g.kcal / max * 100) + '%' }),
-      h('div', { class: 'week-cols' }, data.map(x => {
-        const pct = x.t.kcal / max * 100;
-        const isSel = x.d === weekSel;
-        return h('button', {
-          type: 'button',
-          class: 'week-col' + (!x.n ? ' empty' : x.t.kcal > g.kcal ? ' over' : ''),
-          'aria-pressed': String(isSel),
-          'aria-label': DF_LONG.format(fromKey(x.d)) + ': ' + (x.n ? fmt(x.t.kcal) + ' kcal' : 'niets gelogd'),
-          onclick: () => { weekSel = x.d; renderProgress(); },
-        },
-          h('span', { class: 'wbar', style: 'height:' + pct + '%' }),
-          isSel && x.n ? h('span', { class: 'wval', style: 'bottom:calc(' + pct + '% + 4px)', text: fmt(x.t.kcal) }) : null);
-      }))),
-    h('div', { class: 'week-labels' }, data.map(x => h('span', { class: x.d === weekSel ? 'sel' : null, text: DF_WD.format(fromKey(x.d)).replace('.', '') }))),
+    barPlot(data.map(x => ({ key: x.d, label: DF_WD.format(fromKey(x.d)).replace('.', ''), v: x.n ? x.t.kcal : null,
+      say: DF_LONG.format(fromKey(x.d)) + ': ' + (x.n ? fmt(x.t.kcal) + ' kcal' : 'niets gelogd') })), g.kcal, weekSel, d => { weekSel = d; renderProgress(); }),
     h('div', { class: 'readout' },
       h('span', {}, h('b', { text: cap(dateLabel(sel.d)) }), ' · ',
         sel.n ? fmt(sel.t.kcal) + ' kcal, ' + (selDiff >= 0 ? fmt(selDiff) + ' onder doel' : fmt(-selDiff) + ' boven doel') : 'niets gelogd'),
@@ -1341,41 +1389,6 @@ function renderProgress() {
     macroCard.append(h('p', { class: 'muted', text: 'Log een paar maaltijden, dan zie je hier hoe je koolhydraten, eiwit en vet zich verhouden tot je doel.' }));
   }
   kids.push(macroCard);
-
-  /* -- Gewicht -- */
-  const wcard = h('section', { class: 'card' },
-    h('div', { class: 'card-head' }, h('h2', { text: 'Gewicht' }),
-      S.profile.targetKg ? h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt1(S.profile.targetKg) + ' kg') : null));
-  if (ws.length >= 2) {
-    // Kiezen kan pas als er meer dan drie maanden aan wegingen is.
-    const long = dayNr(today) - dayNr(ws[0].d) > 91;
-    const inSpan = long ? ws.filter(x => dayNr(today) - dayNr(x.d) <= weightSpan) : ws;
-    if (long) wcard.append(h('div', { style: 'margin-bottom:12px' }, seg(WEIGHT_SPANS, weightSpan, v => { weightSpan = v; renderProgress(); }, 'Periode')));
-    wcard.append(inSpan.length >= 2 ? weightChart(inSpan, S.profile.targetKg)
-      : h('p', { class: 'muted', text: 'Te weinig wegingen in deze periode. Kies een langere periode.' }));
-  }
-  else wcard.append(h('p', { class: 'muted', text: ws.length ? 'Eén meting gelogd. Vanaf de tweede zie je hier een lijn.' : 'Log je gewicht om je verloop te volgen.' }));
-  if (g.eta && S.profile.targetKg) {
-    wcard.append(h('p', { class: 'note', style: 'margin-top:12px', text: 'Met je huidige caloriedoel bereik je ' + fmt1(S.profile.targetKg) + ' kg rond ' + DF_DM.format(g.eta) + ' ' + g.eta.getFullYear() + '.' }));
-  }
-  const winput = h('input', { class: 'input', id: 'weight-input', inputmode: 'decimal', autocomplete: 'off', placeholder: w ? fmt1(w) : '80,0', 'aria-label': 'Gewicht van vandaag in kilo' });
-  const saveW = () => {
-    const v = num(winput.value);
-    if (v == null || v < 30 || v > 300) { toast('Vul een gewicht tussen 30 en 300 kg in.'); return; }
-    logWeight(v, todayKey()); renderProgress(); toast('Gewicht gelogd: ' + fmt1(v) + ' kg');
-  };
-  winput.addEventListener('keydown', e => { if (e.key === 'Enter') saveW(); });
-  wcard.append(h('div', { class: 'inline-form', style: 'margin-top:14px' },
-    h('div', { class: 'unit', style: 'flex:1;min-width:120px' }, winput, h('span', { text: 'kg' })),
-    h('button', { type: 'button', class: 'btn', onclick: saveW }, 'Log vandaag')));
-  if (ws.length) {
-    wcard.append(h('ul', { class: 'wlist' }, ws.slice(-5).reverse().map(x => h('li', {},
-      h('span', { text: cap(dateLabel(x.d)) }),
-      h('span', { style: 'margin-left:auto;font-weight:600', text: fmt1(x.kg) + ' kg' }),
-      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Meting van ' + dateLabel(x.d) + ' verwijderen',
-        onclick: () => { editProfile(p => { p.weights = p.weights.filter(y => y.d !== x.d); }); renderProgress(); } }, icon('close'))))));
-  }
-  kids.push(wcard);
 
   $('#progress-body').replaceChildren(...kids);
 }
@@ -1449,7 +1462,183 @@ function weightChart(ws, target) {
 }
 
 /* =====================================================================
-   Doelen
+   Trends
+   ===================================================================== */
+// Zelfde opzet als Trends in het dashboard: een periode naast de periode ervoor, met een lijn van twaalf weken.
+const PERIODS = { w: ['7 dagen', 'de 7 dagen ervoor'], m: ['30 dagen', 'de 30 dagen ervoor'], y: ['Dit jaar', 'dezelfde periode vorig jaar'] };
+let period = 'm', trendWeek = null, trendDay = null;
+let history = '';              // '' nog niet opgehaald, 'busy', 'ok' of 'error'
+
+// De app haalt normaal 60 dagen op. Voor Trends is meer nodig: vanaf 1 januari vorig jaar.
+async function loadHistory() {
+  if (!remote || history === 'busy' || history === 'ok') return;
+  history = 'busy';
+  try {
+    const snap = await remote.where('date', '>=', (new Date().getFullYear() - 1) + '-01-01').get();
+    for (const d of snap.docs) {
+      const data = d.data();
+      if (data && isDateKey(data.date)) { fetchedDays.add(data.date); mergeDay(data.date, data); }
+    }
+    history = 'ok';
+  } catch (e) { history = 'error'; }
+  if (view === 'trends') renderTrends();
+}
+
+const avgOf = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+const daysFrom = (a, b) => { const out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; };
+// Per cijfer: naam, eenheid, decimalen, kleur, de woorden voor meer en minder, en de waarde van een dag (null telt niet mee).
+const TREND = [
+  { k: 'kcal', name: 'Calorieën', unit: 'kcal', dec: 0, cls: 'food', up: 'Je at meer', down: 'Je at minder', val: x => x.n ? x.kcal : null },
+  { k: 'p', name: 'Eiwit', unit: 'gram', dec: 0, cls: 'food', up: 'Je at meer eiwit', down: 'Je at minder eiwit', val: x => x.n ? x.p : null },
+  { k: 'c', name: 'Koolhydraten', unit: 'gram', dec: 0, cls: 'food', up: 'Je at meer koolhydraten', down: 'Je at minder koolhydraten', val: x => x.n ? x.c : null },
+  { k: 'f', name: 'Vet', unit: 'gram', dec: 0, cls: 'food', up: 'Je at meer vet', down: 'Je at minder vet', val: x => x.n ? x.f : null },
+  { k: 'water', name: 'Water', unit: 'glazen', dec: 1, cls: 'waterc', up: 'Je dronk meer water', down: 'Je dronk minder water', val: x => x.n || x.water ? x.water : null },
+  { k: 'kg', name: 'Gewicht', unit: 'kg', dec: 1, cls: 'food', val: x => x.kg, min: 1 },
+  { k: 'days', name: 'Dagen gelogd', unit: 'per week', dec: 1, cls: 'food', val: x => x.n ? 1 : 0, week: true },
+];
+const same = o => Math.abs(o.now - o.was) < (o.k === 'kg' ? 0.15 : Math.max(Math.abs(o.was) * 0.02, 1e-9));
+
+function trendNumbers() {
+  const today = todayKey(), end = addDays(today, -1), y = +today.slice(0, 4), n = period === 'w' ? 7 : 30;
+  const kg = new Map(S.profile.weights.map(w => [w.d, w.kg])), first = Object.keys(S.days).filter(d => S.days[d].entries.length).sort()[0] || today;
+  const at = d => { const day = getDay(d); return { ...totals(day), n: day.entries.length, water: day.water, kg: kg.get(d) ?? null }; };
+  // Een periode telt pas als er genoeg dagen in zitten. Vandaag telt niet mee: die dag is nog niet klaar.
+  const over = (o, a, b, min) => {
+    if (o.week && a < first) a = first;
+    const v = daysFrom(a, b).map(d => o.val(at(d))).filter(x => x != null);
+    if (o.week) return v.length && v.some(Boolean) ? avgOf(v) * 7 : null;
+    return v.length >= min ? avgOf(v) : null;
+  };
+  // In een schrikkeljaar bestaat 29 februari vorig jaar niet; vergelijken als tekst gaat dan nog steeds goed.
+  const lastEnd = (y - 1) + end.slice(4);
+  const [a, b, c, e] = period === 'y' ? [y + '-01-01', end, (y - 1) + '-01-01', lastEnd] : [addDays(end, 1 - n), end, addDays(end, 1 - 2 * n), addDays(end, -n)];
+  const round = (v, dec) => v == null ? null : Math.round(v * 10 ** dec) / 10 ** dec;
+  return TREND.map(o => ({ ...o,
+    now: round(over(o, a, b, o.min || 3), o.dec),
+    was: o.week && c < first ? null : round(over(o, c, e, o.min || 3), o.dec),
+    line: Array.from({ length: 12 }, (_, i) => over(o, addDays(end, -7 * (11 - i) - 6), addDays(end, -7 * (11 - i)), 1)) }))
+    .filter(o => o.now != null);
+}
+const trendNum = (v, dec) => dec ? fmt1(v) : fmt(v);
+
+function sparkLine(v) {
+  const have = v.filter(x => x != null);
+  if (have.length < 2) return null;
+  const W = 150, H = 38, lo = Math.min(...have), hi = Math.max(...have);
+  const pts = v.map((q, i) => q == null ? null : [4 + i * (W - 8) / (v.length - 1), hi === lo ? H / 2 : 5 + (hi - q) / (hi - lo) * (H - 10)]).filter(Boolean);
+  const last = pts[pts.length - 1];
+  return h('svg', { class: 'spark', viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' },
+    h('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('') }),
+    h('circle', { cx: last[0], cy: last[1], r: 3.5 }));
+}
+function trendTile(o) {
+  const unit = h('small', { text: o.unit }), d = o.was == null ? null : o.now - o.was;
+  const big = d == null ? [trendNum(o.now, o.dec), unit] : same(o) ? [h('span', { class: 'eq', text: '± gelijk' })]
+    : [h('span', { class: 'ar', text: d > 0 ? '↑' : '↓' }), trendNum(Math.abs(d), o.dec), unit];
+  return h('div', { class: 'ot tr ' + o.cls }, h('span', { class: 'ot-h', text: o.name }), h('span', { class: 'big' }, big),
+    h('span', { class: 'ot-s', text: d == null ? (o.week ? 'gemiddeld' : o.k === 'kg' ? 'gemiddeld' : 'gemiddeld per dag') : trendNum(o.now, o.dec) + ', was ' + trendNum(o.was, o.dec) }), sparkLine(o.line));
+}
+function trendCard(list) {
+  const cmp = list.filter(o => o.was != null), kcal = list.find(o => o.k === 'kcal'), than = PERIODS[period][1];
+  const top = cmp.filter(o => o.up && !o.week && !same(o)).sort((a, b) => Math.abs(b.now / (b.was || 1e-9) - 1) - Math.abs(a.now / (a.was || 1e-9) - 1))[0];
+  const title = top ? (top.now > top.was ? top.up : top.down) + ' dan ' + than + '.' : cmp.some(o => o.up) ? 'Vrijwel gelijk aan ' + than + '.'
+    : kcal ? 'Gemiddeld ' + fmt(kcal.now) + ' kcal per dag.' : 'Nog te weinig om te vergelijken.';
+  const names = f => { const v = cmp.filter(f).map(o => o.k === 'days' ? 'dagen gelogd' : o.name.toLowerCase()); return v.length > 1 ? v.slice(0, -1).join(', ') + ' en ' + v[v.length - 1] : v[0] || ''; };
+  const row = (label, text) => text ? h('div', {}, h('b', { text: label + ': ' }), text + '.') : null;
+  const card = h('section', { class: 'card adv food' }, advHead(period === 'y' ? 'Dit jaar' : 'Afgelopen ' + PERIODS[period][0], 'trend', title));
+  if (cmp.length) card.append(h('div', { style: 'font-size:16px;line-height:1.5' },
+    row('Hoger', names(o => !same(o) && o.now > o.was)), row('Lager', names(o => !same(o) && o.now < o.was)), row('Vrijwel gelijk', names(same))));
+  else card.append(h('p', { text: list.length ? 'Zodra er ook over ' + than + ' genoeg dagen zijn, zie je hier wat er verandert.' : 'Vanaf drie gelogde dagen in deze periode zie je hier je gemiddelden.' }));
+  if (kcal) {
+    const gap = Math.round(goals().kcal - kcal.now);
+    card.append(h('p', { class: 'note', text: 'Per dag at je gemiddeld ' + fmt(kcal.now) + ' kcal. ' + (Math.abs(gap) < 60 ? 'Dat is ongeveer je doel van nu.' : 'Dat is ' + fmt(Math.abs(gap)) + (gap > 0 ? ' onder' : ' boven') + ' je doel van nu.') }));
+  }
+  return card;
+}
+
+// Twaalf weken van maandag tot en met zondag, de laatste is deze week tot en met gisteren.
+function weeksCard(g) {
+  const end = addDays(todayKey(), -1), monday = mondayOf(todayKey());
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const start = addDays(monday, -7 * (11 - i)), last = addDays(start, 6) < end ? addDays(start, 6) : end;
+    const days = daysFrom(start, last).map(getDay).filter(d => d.entries.length);
+    return { start, n: days.length, len: daysFrom(start, last).length, avg: avgOf(days.map(d => totals(d).kcal)) };
+  });
+  if (!weeks.some(x => x.n)) return null;
+  const sel = weeks.find(x => x.start === trendWeek) || [...weeks].reverse().find(x => x.n);
+  const name = x => x.start === monday ? 'Deze week' : 'Week van ' + DF_DM.format(fromKey(x.start));
+  return h('section', { class: 'card food' },
+    h('div', { class: 'card-head', style: 'margin-bottom:0' }, h('h2', { text: 'Calorieën per dag, per week' }),
+      h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt(g.kcal))),
+    barPlot(weeks.map((x, i) => ({ key: x.start, label: i % 3 === 2 ? DF_DM.format(fromKey(x.start)).replace('.', '') : '', v: x.avg,
+      say: name(x) + ': ' + (x.n ? 'gemiddeld ' + fmt(x.avg) + ' kcal per dag' : 'niets gelogd') })), g.kcal, sel.start, k => { trendWeek = k; renderTrends(); }),
+    h('div', { class: 'readout' }, h('span', {}, h('b', { text: name(sel) }), ' · ' + (sel.n ? 'gemiddeld ' + fmt(sel.avg) + ' kcal, ' + sel.n + ' van ' + plural(sel.len, 'dag', 'dagen') + ' gelogd' : 'niets gelogd'))),
+    weeks.some(x => x.avg > g.kcal) ? h('p', { class: 'small muted', style: 'margin-top:6px', text: 'Geel is boven je doel.' }) : null);
+}
+// Gemiddelden per weekdag en per maaltijd, over dezelfde twaalf weken.
+function patternCards(g) {
+  const end = addDays(todayKey(), -1), days = daysFrom(addDays(end, -83), end).filter(d => getDay(d).entries.length);
+  if (days.length < 7) return [];
+  const by = Array.from({ length: 7 }, (_, i) => days.filter(d => (fromKey(d).getDay() + 6) % 7 === i).map(d => totals(getDay(d)).kcal));
+  const names = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+  const high = by.map((v, i) => [avgOf(v) || 0, i]).sort((a, b) => b[0] - a[0])[0][1], sel = trendDay ?? high;
+  const work = by.slice(0, 5).flat(), free = by.slice(5).flat(), gap = work.length && free.length > 1 ? Math.round((avgOf(free) - avgOf(work)) / 10) * 10 : null;
+  const weekday = h('section', { class: 'card food' },
+    h('div', { class: 'card-head', style: 'margin-bottom:0' }, h('h2', { text: 'Per dag van de week' }),
+      h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt(g.kcal))),
+    barPlot(by.map((v, i) => ({ key: i, label: names[i].slice(0, 2), v: avgOf(v), say: names[i] + ': ' + (v.length ? 'gemiddeld ' + fmt(avgOf(v)) + ' kcal' : 'niets gelogd') })), g.kcal, sel, i => { trendDay = i; renderTrends(); }),
+    gap == null ? null : h('p', { class: 'readout', text: Math.abs(gap) < 60 ? 'In het weekend eet je ongeveer evenveel als doordeweeks.'
+      : 'In het weekend eet je per dag gemiddeld ' + fmt(Math.abs(gap)) + ' kcal ' + (gap > 0 ? 'meer' : 'minder') + ' dan doordeweeks.' }));
+  const sums = MEALS.map(m => ({ m, v: days.reduce((t, d) => t + getDay(d).entries.reduce((a, e) => a + (e.meal === m.id ? e.kcal : 0), 0), 0) / days.length }));
+  const all = sums.reduce((t, x) => t + x.v, 0);
+  if (!all) return [weekday];
+  return [weekday, h('section', { class: 'card food' }, h('h2', { text: 'Waar je calorieën vandaan komen' }),
+    h('div', { style: 'margin-top:6px' }, sums.map(x => h('div', { class: 'meal-row' }, h('b', { text: x.m.label }), h('span', { text: fmt(x.v) + ' kcal · ' + fmt(x.v / all * 100) + '%' }), bar(x.v / all * 100)))),
+    h('p', { class: 'small muted', style: 'margin-top:8px', text: 'Gemiddeld per dag dat je iets logde.' }))];
+}
+function weightCard() {
+  const today = todayKey(), g = goals(), ws = S.profile.weights;
+  const wcard = h('section', { class: 'card' },
+    h('div', { class: 'card-head' }, h('h2', { text: 'Gewicht' }),
+      S.profile.targetKg ? h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt1(S.profile.targetKg) + ' kg') : null));
+  if (ws.length >= 2) {
+    // Kiezen kan pas als er meer dan drie maanden aan wegingen is.
+    const long = dayNr(today) - dayNr(ws[0].d) > 91;
+    const inSpan = long ? ws.filter(x => dayNr(today) - dayNr(x.d) <= weightSpan) : ws;
+    if (long) wcard.append(h('div', { style: 'margin-bottom:12px' }, seg(WEIGHT_SPANS, weightSpan, v => { weightSpan = v; renderTrends(); }, 'Periode')));
+    wcard.append(inSpan.length >= 2 ? weightChart(inSpan, S.profile.targetKg)
+      : h('p', { class: 'muted', text: 'Te weinig wegingen in deze periode. Kies een langere periode.' }));
+  }
+  else wcard.append(h('p', { class: 'muted', text: ws.length ? 'Eén meting gelogd. Vanaf de tweede zie je hier een lijn.' : 'Log je gewicht om je verloop te volgen.' }));
+  if (g.eta && S.profile.targetKg) {
+    wcard.append(h('p', { class: 'note', style: 'margin-top:12px', text: 'Met je huidige caloriedoel bereik je ' + fmt1(S.profile.targetKg) + ' kg rond ' + DF_DM.format(g.eta) + ' ' + g.eta.getFullYear() + '.' }));
+  }
+  wcard.append(h('div', { style: 'margin-top:14px' }, h('button', { type: 'button', class: 'btn sm', onclick: openWeight }, 'Gewicht vastleggen')));
+  if (ws.length) {
+    wcard.append(h('ul', { class: 'wlist' }, ws.slice(-5).reverse().map(x => h('li', {},
+      h('span', { text: cap(dateLabel(x.d)) }),
+      h('span', { style: 'margin-left:auto;font-weight:600', text: fmt1(x.kg) + ' kg' }),
+      h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Meting van ' + dateLabel(x.d) + ' verwijderen',
+        onclick: () => { editProfile(p => { p.weights = p.weights.filter(y => y.d !== x.d); }); renderTrends(); } }, icon('close'))))));
+  }
+  return wcard;
+}
+function renderTrends() {
+  const g = goals(), list = trendNumbers(), weeks = weeksCard(g);
+  $('#trends-body').replaceChildren(...[
+    seg(Object.entries(PERIODS).map(([k, v]) => [k, v[0]]), period, v => { period = v; renderTrends(); }, 'Periode'),
+    trendCard(list),
+    history === 'busy' ? h('p', { class: 'small muted', role: 'status', text: 'Je eerdere dagen worden opgehaald…' })
+      : history === 'error' ? h('p', { class: 'small muted', role: 'status', text: 'Je eerdere dagen konden niet worden opgehaald. Open Trends later nog eens.' })
+      : list.length ? h('p', { class: 'small muted', text: 'Vandaag en dagen zonder invoer tellen niet mee in de gemiddelden. De lijn laat de afgelopen 12 weken zien.' }) : null,
+    list.length ? h('div', { class: 'ov-tiles many' }, list.map(trendTile)) : null,
+    h('h2', { class: 'sect', text: weeks ? 'De laatste 12 weken' : 'Je gewicht' }),
+    h('div', { class: 'stack cols' }, weeks, weeks ? patternCards(g) : null, weightCard())].filter(Boolean));
+}
+
+
+/* =====================================================================
+   Profiel, met je doelen
    ===================================================================== */
 function seg(options, current, onPick, label) {
   const wrap = h('div', { class: 'seg', role: 'group', 'aria-label': label });
@@ -1471,6 +1660,8 @@ function numField(id, label, unit, value, onChange, opts = {}) {
 }
 
 let goalOut = {};
+// Het dashboard staat naast deze app: voeding.<domein> en dashboard.<domein>.
+const dashboardUrl = location.hostname.startsWith('voeding.') ? 'https://dashboard.' + location.hostname.slice(8) + '/' : '';
 
 function renderGoals() {
   const p = S.profile;
@@ -1565,7 +1756,8 @@ function renderGoals() {
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, u.role === 'owner' ? 'Bekijken' : 'Koppeling instellen'))));
       if (u.role === 'owner') kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Dashboard' }),
-        h('p', { class: 'small muted', text: 'Je gezondheidsdashboard leest je dagtotalen vanzelf: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier. Uitzetten kan in het dashboard, bij Gegevens.' })));
+        h('p', { class: 'small muted', text: 'Je gezondheidsdashboard leest je dagtotalen vanzelf: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier. Uitzetten kan in het dashboard, bij Gegevens.' }),
+        dashboardUrl ? h('div', {}, h('a', { class: 'btn sm ghost', style: 'text-decoration:none', href: dashboardUrl }, 'Naar je dashboard')) : null));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
@@ -1708,8 +1900,8 @@ async function askAI(task, prompt, o = {}) {
   return (await r.json()).value;
 }
 function initAI() {
-  if (!IN_CLAUDE) { canPhoto = ON_WEB; paintComposer(); return; }
-  getSample().then(s => s ? s.limits() : null).then(l => { canPhoto = !!l?.images; paintComposer(); paintPhotoBtn(); }).catch(() => {});
+  if (!IN_CLAUDE) { canPhoto = ON_WEB; return; }
+  getSample().then(s => s ? s.limits() : null).then(l => { canPhoto = !!l?.images; paintPhotoBtn(); }).catch(() => {});
 }
 
 /* ---- Foto ---- */
@@ -1802,7 +1994,7 @@ function micChange(state, reason) {
   if (reason === 'need_login') { expired(); return; }
   if (reason === 'no_speech') { setStatus('Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.', 'err'); return; }
   if (reason === 'daily_limit' || reason === 'offline' || reason === 'not_configured') { setStatus(aiMessage({ code: reason }), 'err'); return; }
-  if (reason === 'not_granted') { mic = null; paintMic(); paintComposer(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err'); return; }
+  if (reason === 'not_granted') { mic = null; paintMic(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err'); return; }
   if (reason === 'rate_limited') setStatus('De microfoon is even bezet. Probeer het zo nog eens.', 'err');
   else if (reason === 'upstream_error') setStatus('De microfoon werkte niet. Probeer het opnieuw of typ het.', 'err');
   else if ((reason === 'stopped' || reason === 'viewer_stopped') && autoParse && sheetMode === 'input' && taEl && taEl.value.trim()) parseFood();
@@ -1833,9 +2025,9 @@ function makeClaudeMic(d) {
       d.start(lang ? { language: lang } : undefined).catch(e => {
         if (e?.code === 'unavailable') {
           if (lang) { lang = null; setStatus('Dicteren in het Nederlands lukte niet. Tik nog een keer op de microfoon.', 'err'); }
-          else { mic = null; paintMic(); paintComposer(); setStatus('Inspreken is hier niet beschikbaar. Typen werkt gewoon.', 'err'); }
+          else { mic = null; paintMic(); setStatus('Inspreken is hier niet beschikbaar. Typen werkt gewoon.', 'err'); }
         } else if (e?.code === 'not_granted') {
-          mic = null; paintMic(); paintComposer(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err');
+          mic = null; paintMic(); setStatus('De microfoon staat uit voor deze pagina. Typen werkt gewoon.', 'err');
         } else if (e?.code === 'rate_limited') setStatus('De microfoon is even bezet. Probeer het zo nog eens.', 'err');
         else if (e?.code === 'upstream_error') setStatus('De microfoon werkte niet. Probeer het opnieuw of typ het.', 'err');
       });
@@ -1953,41 +2145,56 @@ function makeRecorderMic() {
 }
 function initMic() {
   if (window.claude?.use) {
-    window.claude.use('dictation').then(d => { if (d) { mic = makeClaudeMic(d); paintComposer(); paintMic(); } }).catch(() => {});
+    window.claude.use('dictation').then(d => { if (d) { mic = makeClaudeMic(d); paintMic(); } }).catch(() => {});
   } else {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (ON_WEB && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) { mic = makeRecorderMic(); paintComposer(); }
-    else if (SR) { mic = makeBrowserMic(SR); paintComposer(); }
+    if (ON_WEB && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) { mic = makeRecorderMic(); }
+    else if (SR) { mic = makeBrowserMic(SR); }
   }
 }
-function paintComposer() {
-  const ph = $('#composer-photo');
-  ph.hidden = !canPhoto;
-  if (!ph.firstChild) ph.append(icon('camera'));
-  const go = $('#composer-go');
-  go.replaceChildren(icon(mic ? 'mic' : 'plus'));
-  go.setAttribute('aria-label', mic ? 'Inspreken wat je hebt gegeten' : 'Eten toevoegen');
-}
-
 /* ---- Invoer ---- */
-function recents() {
-  const seen = new Set(), out = [];
-  for (const k of Object.keys(S.days).sort().reverse()) {
-    for (const e of S.days[k].entries.slice().reverse()) {
-      const key = (e.name + '|' + e.qty).toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key); out.push(e);
-      if (out.length >= 6) return out;
+// Wat je de laatste twee maanden het vaakst bij deze maaltijd at, aangevuld met wat je kort geleden at.
+function usuals(meal) {
+  const from = addDays(todayKey(), -60), by = new Map();
+  for (const k of Object.keys(S.days).sort()) {
+    if (k < from) continue;
+    for (const e of S.days[k].entries) {
+      const key = e.name.toLowerCase(), o = by.get(key) || { n: 0, here: 0 };
+      by.set(key, { e, k, n: o.n + 1, here: o.here + (e.meal === meal ? 1 : 0) });
     }
   }
-  return out;
+  return [...by.values()].sort((a, b) => b.here - a.here || (a.k < b.k ? 1 : a.k > b.k ? -1 : 0) || b.n - a.n).slice(0, 5).map(o => o.e);
 }
 function mealByClock() {
   const hr = new Date().getHours() + new Date().getMinutes() / 60;
   return hr < 10.5 ? 'ontbijt' : hr < 15 ? 'lunch' : hr >= 17 && hr < 21.5 ? 'diner' : 'snack';
 }
 
-function openInput(meal, startMic, pickPhoto) {
+// De plus. Vanaf een andere pagina dan het dagboek gaat het altijd over vandaag.
+function openAdd() {
+  if (view !== 'dagboek') { followToday = true; pickedDate = todayKey(); }
+  openInput('auto');
+}
+function openWeight() {
+  if (sheetMode === 'input' && taEl) draft.text = taEl.value;
+  sheetMode = 'weight';
+  taEl = partialEl = micBtnEl = statusEl = photoEl = photoBtnEl = fileEl = null;
+  const w = currentWeight();
+  const input = h('input', { class: 'input', id: 'weight-input', inputmode: 'decimal', autocomplete: 'off', placeholder: w ? fmt1(w) : '80,0' });
+  const err = h('div', { class: 'status err', 'aria-live': 'polite' });
+  const save = () => {
+    const v = num(input.value);
+    if (v == null || v < 30 || v > 300) { err.textContent = 'Vul een gewicht tussen 30 en 300 kg in.'; input.focus(); return; }
+    logWeight(v, todayKey()); closeSheet(); renderAll(false); toast('Gewicht vastgelegd: ' + fmt1(v) + ' kg');
+  };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  sheetShell('Je gewicht vandaag',
+    h('div', { class: 'field' }, h('label', { for: 'weight-input', text: 'Gewicht' }), h('div', { class: 'unit' }, input, h('span', { text: 'kg' }))),
+    err, h('div', { class: 'sheet-actions' }, h('button', { type: 'button', class: 'btn', onclick: save }, 'Vastleggen')));
+  input.focus();
+}
+
+function openInput(meal) {
   sheetMode = 'input';
   draft.meal = meal || 'auto';
   taEl = h('textarea', { class: 'input', id: 'food-text', rows: '3', 'aria-label': 'Wat heb je gegeten?', placeholder: PLACEHOLDER });
@@ -2003,23 +2210,33 @@ function openInput(meal, startMic, pickPhoto) {
   micBtnEl = h('button', { type: 'button', class: 'micbtn', onclick: toggleMic });
   const mealOpts = [['auto', 'Auto'], ...MEALS.map(m => [m.id, m.label])];
   const mealChips = mealOpts.map(([id, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(id === draft.meal),
-    onclick: () => { draft.meal = id; mealChips.forEach((c, i) => c.setAttribute('aria-pressed', String(mealOpts[i][0] === id))); } }, label));
-  const rec = recents();
+    onclick: () => { draft.meal = id; mealChips.forEach((c, i) => c.setAttribute('aria-pressed', String(mealOpts[i][0] === id))); paintQuick(); } }, label));
+  const quick = h('div', { class: 'field' });
+  const paintQuick = () => {
+    const at = draft.meal === 'auto' ? mealByClock() : draft.meal, list = usuals(at);
+    quick.hidden = !list.length;
+    quick.replaceChildren(h('span', { class: 'lbl', text: 'Snel toevoegen bij ' + MEALS.find(m => m.id === at).label.toLowerCase() }),
+      h('ul', { class: 'quick' }, list.map(e => h('li', {}, h('button', { type: 'button', 'aria-label': e.name + ' toevoegen, ' + fmt(e.kcal) + ' kcal',
+        onclick: () => { closeSheet(); addEntries([{ ...e, meal: at }]); } },
+        h('span', { style: 'min-width:0' }, h('b', { text: e.name }), e.qty ? h('small', { text: e.qty }) : null), h('span', { text: fmt(e.kcal) + ' kcal' }), icon('plus'))))));
+  };
+  paintQuick();
+  const date = selDate(), other = date !== todayKey();
   sheetShell('Wat heb je gegeten?',
+    other ? h('p', { class: 'note', text: 'Dit komt bij ' + DF_LONG.format(fromKey(date)) + '.' }) : null,
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Maaltijd' }, mealChips),
     photoEl, taEl, partialEl, fileEl,
     h('div', { class: 'speak' }, photoBtnEl, micBtnEl, h('button', { type: 'button', class: 'btn', id: 'parse-btn', onclick: parseFood }, 'Bereken')),
     statusEl,
-    rec.length ? h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Opnieuw loggen' }),
-      h('div', { class: 'chips' }, rec.map(e => h('button', { type: 'button', class: 'chip', title: e.qty,
-        onclick: () => { addEntries([{ ...e, meal: draft.meal === 'auto' ? e.meal : draft.meal }]); closeSheet(); } }, e.name)))) : null,
-    h('div', {}, h('button', { type: 'button', class: 'linkbtn', onclick: () => openEdit(selDate(), null) }, 'Handmatig invoeren')));
+    quick,
+    h('div', { class: 'chips' },
+      h('button', { type: 'button', class: 'chip', onclick: () => { closeSheet(); editDay(date, d => { d.water = clamp(d.water + 1, 0, 20); }); renderAll(false); toast('Een glas water erbij'); } }, 'Glas water'),
+      h('button', { type: 'button', class: 'chip', onclick: openWeight }, 'Gewicht'),
+      h('button', { type: 'button', class: 'chip', onclick: () => openEdit(selDate(), null) }, 'Handmatig invoeren')));
   paintMic();
   paintPhoto();
   if (!mic) setStatus('Tip: met de microfoon op je toetsenbord kun je het ook inspreken.');
-  if (pickPhoto) file.click();
-  else if (startMic && mic) { autoParse = true; mic.start(); }
-  else taEl.focus();
+  sheet.focus();            // niet meteen het toetsenbord: dat zou de snelle keuzes bedekken
 }
 
 function buildParsePrompt(text, hasPhoto) {
@@ -2056,12 +2273,12 @@ function aiMessage(e) {
     case 'offline': return 'Geen verbinding. Probeer het zo opnieuw of voer het handmatig in.';
     case 'no_backend': aiOff = true; return 'Automatisch berekenen is hier niet ingesteld. Voer het handmatig in.';
     case 'not_configured': return session?.user.role === 'owner'
-      ? 'Vul eerst je Claude-sleutel in: ga naar Doelen → Beheer en uitnodigen.'
+      ? 'Vul eerst je Claude-sleutel in: ga naar Profiel → Beheer en uitnodigen.'
       : 'De beheerder heeft de Claude-sleutel nog niet ingesteld. Handmatig invoeren werkt wel.';
     case 'need_login': return 'Je bent uitgelogd. Log opnieuw in.';
     case 'daily_limit': return 'De daglimiet voor automatisch berekenen is bereikt. Morgen kan het weer; handmatig invoeren werkt wel.';
     case 'image_rejected': return 'Deze foto kon niet worden gelezen. Kies een andere foto.';
-    case 'images_unavailable': canPhoto = false; paintComposer(); paintPhotoBtn(); return 'Foto’s worden hier niet ondersteund. Vertel of typ wat je hebt gegeten.';
+    case 'images_unavailable': canPhoto = false; paintPhotoBtn(); return 'Foto’s worden hier niet ondersteund. Vertel of typ wat je hebt gegeten.';
     case 'not_granted': case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'capability_removed':
       aiOff = true; return 'Automatisch berekenen staat uit voor deze pagina. Voer het handmatig in.';
     case 'rate_limited':
@@ -2186,13 +2403,18 @@ function confirmReview() {
   if (draft.photoUrl) URL.revokeObjectURL(draft.photoUrl);
   draft = newDraft();
   closeSheet();
-  renderAll(false);
+  if (n && view !== 'dagboek') showView('dagboek'); else renderAll(false);
   toast(n ? (n === 1 ? '1 product toegevoegd' : n + ' producten toegevoegd') : 'Opgeslagen');
 }
 function addEntries(items, quiet) {
   const date = selDate();
-  editDay(date, d => { for (const i of items) d.entries.push(normEntry({ ...i, id: uid(), t: Date.now() })); });
-  if (!quiet) { renderAll(false); toast(items.length === 1 ? items[0].name + ' toegevoegd' : items.length + ' producten toegevoegd'); }
+  const added = items.map(i => normEntry({ ...i, id: uid(), t: Date.now() }));
+  editDay(date, d => { d.entries.push(...added); });
+  if (quiet) return;
+  if (view !== 'dagboek') showView('dagboek'); else renderAll(false);
+  toast(items.length === 1 ? items[0].name + ' toegevoegd' : items.length + ' producten toegevoegd', 'Ongedaan maken', () => {
+    editDay(date, d => { d.entries = d.entries.filter(x => !added.some(a => a.id === x.id)); }); renderAll(false);
+  });
 }
 
 /* ---- Bewerken / handmatig ---- */
@@ -2856,20 +3078,18 @@ function startApp(saved) {
   $('#date-prev').addEventListener('click', () => setDate(addDays(selDate(), -1)));
   $('#date-next').addEventListener('click', () => setDate(addDays(selDate(), 1)));
   $('#date-pick').addEventListener('change', e => setDate(isDateKey(e.target.value) ? e.target.value : todayKey()));
-  $('#composer-text').addEventListener('click', () => openInput('auto', false));
-  $('#composer-go').addEventListener('click', () => openInput('auto', true));
-  $('#composer-photo').addEventListener('click', () => openInput('auto', false, true));
+  $('#add').addEventListener('click', openAdd);
   document.querySelectorAll('nav.tabs a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); showView(a.dataset.view); }));
   window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS.includes(v) && v !== view) showView(v, true); });
   let resizeTimer = 0;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (view === 'voortgang') renderProgress(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (view === 'trends') renderTrends(); }, 150); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') { if (dirty.size) flush(); return; }
     renderAll(true);                                  // de dag kan zijn omgeslagen
     if (remote && Date.now() - lastPull > 60000) pull();
   });
 
-  paintComposer();
+ 
   const first = location.hash.slice(1);
   showView(VIEWS.includes(first) ? first : (saved && saved.view) || 'dagboek', true);
   initMic();
