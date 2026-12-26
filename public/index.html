@@ -598,7 +598,7 @@ const WATER_GOAL = 8;
 const IN_CLAUDE = !!window.claude?.use;
 const ON_WEB = location.protocol === 'https:' || location.protocol === 'http:';
 // In de eigen app log je in; elk account heeft een eigen dagboek, ook op een gedeeld apparaat.
-const SESSION_KEY = 'eton:session';
+const SESSION_KEY = 'eton:session', SIGNED_OUT = 'eton:uitgelogd';
 function readSession() {
   try { const v = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return v && v.token && v.user && v.user.id ? v : null; }
   catch (e) { return null; }
@@ -606,6 +606,7 @@ function readSession() {
 let session = IN_CLAUDE ? null : readSession();
 function setSession(v) {
   session = v;
+  try { if (v) localStorage.removeItem(SIGNED_OUT); } catch (e) {}
   try { if (v) localStorage.setItem(SESSION_KEY, JSON.stringify(v)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
 }
 const LS_KEY = session ? 'eton:v1:' + session.user.id : 'eton:v1';
@@ -2788,7 +2789,7 @@ async function showRecover(code) {
 
 async function signOut() {
   try { if (dirty.size) await flush(); } catch (e) {}
-  try { await api('POST', '/logout'); } catch (e) {}
+  try { await api('POST', '/logout'); } catch (e) { try { localStorage.setItem(SIGNED_OUT, '1'); } catch (e2) {} }
   if (!dirty.size) { try { localStorage.removeItem(LS_KEY); } catch (e) {} }
   setSession(null);
   location.reload();
@@ -3212,7 +3213,13 @@ function start(saved) {
     return;
   }
   const box = waitBox();
-  fetch('/api/status').then(r => r.ok ? r.json() : null).catch(() => null).then(st => {
+  // Al ingelogd in het dashboard of een andere app? Dan hoeft het hier niet nog eens. Niet direct na uitloggen dat de server niet bereikte.
+  const elsewhere = localStorage.getItem(SIGNED_OUT) ? Promise.resolve(null)
+    : fetch('/api/session', { method: 'POST' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  elsewhere.then(got => {
+    if (got && got.token && got.user && got.user.id) { setSession({ token: got.token, user: got.user }); location.reload(); return new Promise(() => {}); }
+    return fetch('/api/status').then(r => r.ok ? r.json() : null).catch(() => null);
+  }).then(st => {
     if (st && st.ok) { hasBackend = true; showAuth(!!st.setup); }
     else { box.remove(); startApp(saved); }
   });
