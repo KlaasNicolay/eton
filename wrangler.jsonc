@@ -27,7 +27,7 @@
     "USER_DAILY_LIMIT": "100",
     "DAILY_AI_LIMIT": "300",
     // Eenmalige herstelcode voor de beheerder: einddatum in ms en alleen de hash, nooit de code zelf.
-    "RECOVERY_HASH": "1798707466000.tI79hwf-vP1F2J2CI52PaR_clEuaTTS08b5yvlknmHM"
+    "RECOVERY_HASH": "1798453683567.zt37T0Rc97mTYTOrLrWuuXl43aX15sph86ZWs8TkZLc"
   },
   // Voorvertoningen van een pull request (wrangler preview). Elke voorvertoning krijgt eigen,
   // lege Durable Objects: een eigen accountlijst en eigen dagboeken, los van de echte app.
