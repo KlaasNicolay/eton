@@ -1597,13 +1597,21 @@ function renderGoals() {
         h('h2', { text: 'Apple Health' }),
         h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Eton komen, met de app Health Auto Export op je iPhone.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
+      kids.push(h('section', { class: 'card stackf' },
+        h('h2', { text: 'Dashboard' }),
+        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft in Eton.' }),
+        h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openReader }, 'Dashboard koppelen'))));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
     const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Eton op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
   }
-  kids.push(h('section', { class: 'card stackf' }, h('h2', { text: 'Je gegevens' }), goalOut.sync, ...appRows, h('div', {}, wipe),
+  kids.push(h('section', { class: 'card stackf' }, h('h2', { text: 'Je gegevens' }), goalOut.sync, ...appRows,
+    !IN_CLAUDE && session ? h('div', { class: 'stackf', style: 'gap:6px' },
+      h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: saveBackup }, 'Back-up bewaren')),
+      h('p', { class: 'small muted', text: 'Eén bestand met je hele dagboek, je gewicht en je doelen. Bewaar het ergens waar alleen jij bij kunt.' })) : null,
+    h('div', {}, wipe),
     h('p', { class: 'small muted', text: 'Voedingswaarden zijn schattingen. Eton is geen medisch advies; overleg bij twijfel met je huisarts of een diëtist.' })));
 
   $('#goals-body').replaceChildren(...kids);
@@ -2792,6 +2800,63 @@ async function openHealth() {
     body.replaceChildren(...parts);
   };
   paint();
+}
+/* ---- Leessleutel voor het gezondheidsdashboard ---- */
+async function openReader() {
+  accountSheet('Dashboard koppelen', h('p', { class: 'muted', text: 'Laden…' }));
+  const body = sheet.querySelector('.sheet-body');
+  let data;
+  try { data = await api('GET', '/read-link'); }
+  catch (e) { body.replaceChildren(h('p', { class: 'status err', text: authMessage(e) })); return; }
+  let key = '';
+  const msg = h('div', { class: 'status muted', 'aria-live': 'polite' });
+  const say = (text, err) => { msg.className = 'status ' + (err ? 'err' : 'muted'); msg.textContent = text; };
+  const make = async () => {
+    say('Even geduld…');
+    try { key = (await api('POST', '/read-link')).key; data.active = true; paint(); say(''); }
+    catch (e) { say(authMessage(e), true); }
+  };
+  const stop = async () => {
+    try { await api('DELETE', '/read-link'); data.active = false; key = ''; paint(); say('Koppeling verbroken.'); }
+    catch (e) { say(authMessage(e), true); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(key); say('Sleutel gekopieerd.'); }
+    catch (e) { say('Kopiëren lukte niet. Houd de tekst ingedrukt en kies Kopieer.', true); }
+  };
+  const paint = () => body.replaceChildren(h('section', { class: 'stackf' },
+    h('p', { class: 'small', text: 'Met deze sleutel kan je dashboard alleen dagtotalen lezen. Het kan niets wijzigen en ziet niet wat je at.' }),
+    key ? h('div', { class: 'copybox', text: key }) : null,
+    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding uit Eton. Je ziet hem maar één keer.' }) : null,
+    h('div', { class: 'chips' },
+      key ? h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Sleutel kopiëren')
+        : data.active ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Nieuwe sleutel maken'), 'Oude sleutel vervalt. Zeker?', make)
+        : h('button', { type: 'button', class: 'btn sm', onclick: make }, 'Sleutel maken'),
+      data.active ? armed(h('button', { type: 'button', class: 'btn sm plain' }, 'Koppeling verbreken'), 'Zeker weten?', stop) : null),
+    msg));
+  paint();
+}
+
+/* ---- Back-up: alles wat de server van je bewaart, in één bestand ---- */
+async function saveBackup(ev) {
+  const btn = ev.currentTarget;
+  btn.disabled = true;
+  try {
+    await flush();
+    if (dirty.size) throw { code: 'offline' };
+    const [days, profile, health] = await Promise.all([api('GET', '/store?since=2020-01-01'), api('GET', '/store/profile'), api('GET', '/store/health')]);
+    const name = 'eton-back-up-' + todayKey() + '.json';
+    const file = new File([JSON.stringify({ app: 'eton', v: 1, date: todayKey(), profile: profile.doc, health: health.doc, days: days.docs })], name, { type: 'application/json' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); toast('Back-up gemaakt'); return; }
+      catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(file), a = h('a', { href: url, download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Back-up gemaakt: ' + days.docs.length + (days.docs.length === 1 ? ' dag' : ' dagen'));
+  } catch (e) { toast(e?.code === 'offline' ? 'Geen verbinding. Probeer het zo nog eens.' : 'De back-up lukte niet. Probeer het zo nog eens.'); }
+  finally { btn.disabled = false; }
 }
 // Knop die een tweede tik vraagt voordat hij iets onomkeerbaars doet.
 function armed(btn, question, action) {
