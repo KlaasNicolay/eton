@@ -1226,6 +1226,12 @@ function reviewTitle(r) {
   const dir = signOf(r.diff);
   return !dir ? 'Je gewicht volgt je dagboek.' : dir > 0 ? 'Hoger dan verwacht.' : 'Lager dan verwacht.';
 }
+// Wat de assistent over je trainingen hoort: uit Apple Health, dus alleen wat al gedaan is.
+const trainLine = w => w.type + ', ' + fmt(w.min) + ' min' + (w.kcal ? ', ' + fmt(w.kcal) + ' kcal' : '');
+function trainedToday() {
+  const today = todayKey(), yesterday = addDays(today, -1), on = d => S.moves.workouts.filter(w => w.d === d).map(trainLine);
+  return { today: on(today), yesterday: on(yesterday) };
+}
 function tipPrompt(r) {
   const p = S.profile, w = currentWeight();
   return [
@@ -1235,6 +1241,7 @@ function tipPrompt(r) {
     'Geschat verbruik: ' + fmt(r.tdee) + ' kcal per dag. Gemiddeld gelogd: ' + fmt(r.avg) + ' kcal per dag.',
     'Verwachte gewichtsverandering: ' + signed(r.expected) + ' kg. Echt volgens de trendlijn: ' + signed(r.real) + ' kg (' + plural(r.weighed, 'weging', 'wegingen') + ').',
     'Aantal weken op rij met een duidelijk verschil dezelfde kant op: ' + r.streak + '.',
+    'Trainingen deze week volgens Apple Health: ' + (r.days.map(x => S.moves.workouts.filter(w => w.d === x.d).map(w => DF_WD.format(fromKey(x.d)).replace('.', '') + ' ' + trainLine(w))).flat().join('; ') || 'geen') + '. Weeg mee of er op trainingsdagen genoeg is gegeten.',
     'Per dag: ' + r.days.map(x => DF_WD.format(fromKey(x.d)).replace('.', '') + ' ' + (x.n ? fmt(x.kcal) + ' kcal' + (x.dinner ? '' : ' (geen diner gelogd)') : 'niets gelogd')).join(', ') + '.',
     'Antwoord met alleen JSON in deze vorm:',
     '{"samenvatting":"...","tip":"..."}',
@@ -2609,12 +2616,13 @@ async function openIdeas() {
   sheetMode = 'ideas';
   taEl = partialEl = micBtnEl = photoEl = photoBtnEl = fileEl = null;
   const day = getDay(todayKey()), g = goals(), t = totals(day);
-  const left = { kcal: g.kcal - t.kcal, c: Math.max(0, g.c - t.c), p: Math.max(0, g.p - t.p), f: Math.max(0, g.f - t.f) };
+  const left = { kcal: g.kcal - t.kcal, c: Math.max(0, g.c - t.c), p: Math.max(0, g.p - t.p), f: Math.max(0, g.f - t.f) }, tr = trainedToday();
   statusEl = h('div', { class: 'status muted', 'aria-live': 'polite' });
   const list = h('div', { class: 'stackf' });
   const again = h('button', { type: 'button', class: 'btn plain', hidden: true, onclick: () => run() }, 'Andere ideeën');
   sheetShell('Dit past nog vandaag',
     h('p', { class: 'muted', text: 'Nog ' + fmt(left.kcal) + ' kcal: ' + fmt(left.c) + ' g koolhydraten, ' + fmt(left.p) + ' g eiwit, ' + fmt(left.f) + ' g vet.' }),
+    tr.today.length ? h('p', { class: 'small muted', id: 'ideas-train', text: 'Je trainde vandaag (' + tr.today.join('; ') + '). De ideeën houden daar rekening mee.' }) : null,
     statusEl, list, h('div', { class: 'sheet-actions' }, again));
   sheet.focus();
 
@@ -2629,6 +2637,7 @@ async function openIdeas() {
       'Houd het gewoon: dingen uit een Nederlandse supermarkt of keuken, passend bij het tijdstip. Elk voorstel blijft binnen de resterende calorieën en helpt de macro’s die het meest achterlopen.',
       'Nog over: ' + Math.round(left.kcal) + ' kcal, ' + Math.round(left.c) + ' g koolhydraten, ' + Math.round(left.p) + ' g eiwit, ' + Math.round(left.f) + ' g vet.',
       'Het is nu ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '. Vandaag al gegeten: ' + eaten + '.',
+      tr.today.length ? 'Vandaag getraind: ' + tr.today.join('; ') + '. Kies dan voor herstel: genoeg eiwit, en koolhydraten erbij als die nog over zijn.' : 'Vandaag nog geen training gemeten.' + (tr.yesterday.length ? ' Gisteren wel: ' + tr.yesterday.join('; ') + '.' : ''),
       'Antwoord met alleen JSON in deze vorm, met precies 3 items:',
       '{"items":[{"naam":"Magere kwark met blauwe bessen","hoeveelheid":"250 g kwark, handje bessen","maaltijd":"snack","kcal":190,"koolhydraten":16,"eiwit":22,"vet":1}]}',
     ].join('\n');
