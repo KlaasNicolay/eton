@@ -1285,11 +1285,11 @@ function movesCard() {
   const box = (label, value, sub) => h('div', {}, h('span', { class: 'lbl', text: label }), h('span', { class: 'num', text: value }), h('span', { class: 'sub', text: sub }));
   const soFar = (v, show) => v == null ? 'gemiddeld per dag' : 'vandaag tot nu ' + show(v);
   return h('section', { class: 'card stackf' },
-    h('h2', { text: 'Beweging en slaap, laatste 7 dagen' }),
+    h('h2', { text: 'Beweging' + (sleep != null ? ' en slaap' : '') + ', laatste 7 dagen' }),
     h('div', { class: 'versus' },
       total != null || burned(now) != null ? box('Verbruik per dag', total == null ? '–' : about(total) + ' kcal', soFar(burned(now), about)) : null,
-      box('Waarvan actief', kc == null ? '–' : about(kc) + ' kcal', soFar(now && now.kc, about)),
-      box('Stappen per dag', st == null ? '–' : fmt(st), soFar(now && now.st, fmt)),
+      kc != null || (now && now.kc != null) ? box(total != null ? 'Waarvan actief' : 'Actieve energie per dag', kc == null ? '–' : about(kc) + ' kcal', soFar(now && now.kc, about)) : null,
+      st != null || (now && now.st != null) ? box('Stappen per dag', st == null ? '–' : fmt(st), soFar(now && now.st, fmt)) : null,
       sleep != null ? box('Slaap per nacht', hhmm(sleep), now && now.sl != null ? 'afgelopen nacht ' + hhmm(now.sl) : 'gemiddeld') : null),
     total != null && tdee ? h('p', { class: 'small', text: 'Je horloge of iPhone schat je verbruik op ' + about(total) + ' kcal per dag. Eton rekent met ' + about(tdee) + ' kcal. Allebei zijn het schattingen.' }) : null,
     trained.length ? h('div', { class: 'moves' }, trained.map(w => h('div', {},
@@ -1583,7 +1583,7 @@ function renderGoals() {
           u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Apple Health' }),
-        h('p', { class: 'small muted', text: 'Laat je gewicht, verbruik, stappen, slaap en trainingen vanzelf uit Apple Health in Eton komen, met de app Health Auto Export op je iPhone.' }),
+        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Eton komen, met de app Health Auto Export op je iPhone.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
@@ -2590,12 +2590,12 @@ const AUTO_EXPORT_STEPS = () => [
   ['Open Health Auto Export, ga naar ', bold('Automations'), ' en maak een nieuwe automatisering van het type ', bold('REST API'), '. Laat bestaande automatiseringen gewoon staan.'],
   ['Plak bij ', bold('URL'), ' het adres.'],
   ['Voeg een ', bold('header'), ' toe. Naam: ', bold('Authorization'), '. Waarde: plak de sleutel zoals Eton hem kopieert, dus met Bearer ervoor.'],
-  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' gewicht, actieve energie, rustenergie, stappen, trainingstijd en slaap.'],
+  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' alleen gewicht en actieve energie. Meer heeft Eton niet nodig.'],
   [bold('Export Format'), ': JSON, ', bold('Export Version'), ': Version 2, ', bold('Date Range'), ': Default (gisteren en vandaag).'],
   ['Zet ', bold('Summarize Data'), ' aan, per dag. Laat ', bold('Batch Requests'), ' uit.'],
   ['Laat hem een paar keer per dag draaien, zet hem aan en bewaar hem. Tik dan op ', bold('Run Now'), '.'],
-  ['Maak nog een automatisering voor je trainingen, met hetzelfde adres en dezelfde header. ', bold('Data Type'), ': Workouts. Zet ', bold('Include Route Data'), ' en ', bold('Include Workout Metrics'), ' uit.'],
-  ['Wil je ook oudere dagen? Kies in allebei ', bold('Manual Upload'), ' en een begin- en einddatum.'],
+  ['Wil je meer zien? Dat hoeft niet. Kies dan ook rustenergie, stappen of slaap. Trainingen vragen een tweede automatisering met hetzelfde adres en dezelfde header. ', bold('Data Type'), ': Workouts. Zet ', bold('Include Route Data'), ' en ', bold('Include Workout Metrics'), ' uit.'],
+  ['Wil je ook oudere dagen? Kies ', bold('Manual Upload'), ' en een begin- en einddatum.'],
 ];
 function autoExportSteps() {
   return h('ol', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:8px' }, AUTO_EXPORT_STEPS().map(parts => h('li', {}, ...parts)));
