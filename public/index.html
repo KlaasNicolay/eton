@@ -1892,9 +1892,10 @@ function renderGoals() {
         h('p', { class: 'small muted', text: u.role === 'owner' ? 'Je gewicht, beweging, slaap en trainingen komen vanzelf mee uit je dashboard.' : 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Voeding komen, met de app Health Auto Export op je iPhone.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, u.role === 'owner' ? 'Bekijken' : 'Koppeling instellen'))));
       if (u.role === 'owner') kids.push(h('section', { class: 'card stackf' },
-        h('h2', { text: 'Dashboard' }),
-        h('p', { class: 'small muted', text: 'Je gezondheidsdashboard leest je dagtotalen vanzelf: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier. Uitzetten kan in het dashboard, bij Gegevens.' }),
-        dashboardUrl ? h('div', {}, h('a', { class: 'btn sm ghost', style: 'text-decoration:none', href: dashboardUrl }, 'Naar je dashboard')) : null));
+        h('h2', { text: 'Je apps' }),
+        h('p', { class: 'small muted', text: 'Je dashboard leest je dagtotalen vanzelf: calorieën, macro’s, water, gewicht, je doel en je doelgewicht. Wat je precies at, blijft hier. Uitzetten kan in het dashboard, bij Gegevens.' }),
+        // Dezelfde lijst staat in het profiel van elke app, zodat wisselen overal hetzelfde werkt.
+        dashboardUrl ? h('div', { class: 'chips', id: 'apps' }, ...[['dashboard', 'Dashboard'], ['trainen', 'Trainen'], ['habits', 'Habits']].map(([k, t]) => h('a', { class: 'btn sm ghost', style: 'text-decoration:none', href: dashboardUrl.replace('dashboard.', k + '.') }, t))) : null));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }

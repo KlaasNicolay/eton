@@ -29,6 +29,8 @@ test('dagtotalen bevatten alleen cijfers', () => {
   assert.deepEqual(out.days, { '2026-12-24': { n: 2, kcal: 500, c: 51.3, p: 10, f: 40, water: 6 }, '2026-12-26': { n: 0, kcal: 0, c: 0, p: 0, f: 0, water: 2 } });
   assert.deepEqual(out.weights, []);
   assert.equal(out.goal.kcal, appGoal(base).kcal);
+  assert.equal(out.goal.kg, 78);
+  assert.ok(!('kg' in dayTotals([], { ...base, targetKg: null }, null, '2026-12-10').goal));
   assert.ok(!JSON.stringify(out).includes('taart'));
 });
 

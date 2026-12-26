@@ -125,7 +125,7 @@ bereiken. Hij werkt altijd met de gegevens van de beheerder. Hernoem of verwijde
 kan het dashboard niet meer online worden gezet. Een nieuwe app sluit op dezelfde manier aan.
 
 - `GET /totals?since=JJJJ-MM-DD`: per dag het aantal producten (`n`), `kcal`, `c`, `p`, `f` en
-  `water`, plus de wegingen en het huidige doel. Namen van maaltijden zitten er niet in.
+  `water`, plus de wegingen en het huidige doel (met `kg`, het doelgewicht, als dat is ingevuld). Namen van maaltijden zitten er niet in.
   `src/totals.js` rekent het doel uit met dezelfde regels als `goals()` in de pagina: pas ze samen
   aan, de test vergelijkt ze.
 - `POST /health`: een levering van Health Auto Export die het dashboard doorgeeft. Zo stuurt de iPhone
