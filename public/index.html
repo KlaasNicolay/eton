@@ -3,263 +3,211 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Eton eetdagboek</title>
-<meta name="claude:search" content="Eton is een Nederlandstalige calorieënteller en eetdagboek. Je vertelt, typt of fotografeert wat je hebt gegeten; de pagina schat calorieën en macro's, laat zien wat je vandaag nog kunt eten en houdt je gewicht en weekvoortgang bij. Je stelt zelf een gewichtsdoel, caloriedoel en macroverdeling in. Mobiele app-weergave met een groene kop, een calorie-ring en maaltijdkaarten, vergelijkbaar met een calorie tracker of food diary.">
+<title>Voeding: eetdagboek</title>
+<meta name="claude:search" content="Voeding is een Nederlandstalige calorieënteller en eetdagboek. Je vertelt, typt of fotografeert wat je hebt gegeten; de pagina schat calorieën en macro's, laat zien wat je vandaag nog kunt eten en houdt je gewicht en weekvoortgang bij. Je stelt zelf een gewichtsdoel, caloriedoel en macroverdeling in. Mobiele app-weergave met een kaart voor wat je nog over hebt, tegels per macro en maaltijdkaarten, vergelijkbaar met een calorie tracker of food diary.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Layout: één smalle kolom als een telefoonscherm. Groene kop met calorie-ring,
-     daaronder kaarten per maaltijd, onderaan een vaste invoerbalk met tabs. */
-  --bg: #f1f5ef;
-  --surface: #ffffff;
-  --inset: #e8eee6;
-  --ink: #13231b;
-  --ink-2: #55675d;
-  --line: #dde5da;
-  --accent: #167f57;
-  --accent-ink: #ffffff;
-  --accent-soft: #dff1e7;
-  --hero-a: #0c5a40;
-  --hero-b: #1f9a68;
-  --hero-ink: #ffffff;
-  --hero-over: #ffd58a;
-  --carb: #d99a1c;
-  --protein: #d2476c;
-  --fat: #3b86d6;
-  --warn: #b9501f;
-  --warn-soft: #fbe9df;
-  --shadow: 0 1px 2px rgba(19, 35, 27, .05), 0 8px 24px rgba(19, 35, 27, .06);
-  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
-  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
-  --r: 20px;
+  /* Layout: dezelfde vormgeving als het gezondheidsdashboard. Elke pagina begint met een gloed in de
+     voedingskleur, een grote kop en één conclusiekaart, daaronder getinte tegels en dan de details.
+     Onderin zweven de invoerbalk en de tabs. Op een breed scherm staan de tabs bovenaan, in twee kolommen.
+     De kleuren zijn die van het dashboard (index.html in Health-Dashboard): pas ze samen aan. */
+  --bg: #EEF1EA; --surface: #FAFBF7; --sunk: #E6EAE1; --ink: #14231F; --muted: #56655F; --line: #D5DCD2;
+  --sun: #FFC83D; --on-sun: #14231F;
+  --food: #c4479c; --food-ink: #8C2A6D; --heart: #257de0; --heart-ink: #175CAD;
+  --train: #f47230; --calm: #e0a100; --load: #0b9db3; --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d; --crit-ink: #A3271B;
+  --carb: var(--calm); --protein: var(--food); --fat: var(--load);
+  --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1411;
-    --surface: #17211c;
-    --inset: #202c26;
-    --ink: #e8efe9;
-    --ink-2: #9aaba1;
-    --line: #29372f;
-    --accent: #3fc48d;
-    --accent-ink: #06231a;
-    --accent-soft: #173427;
-    --hero-a: #0a3f2e;
-    --hero-b: #14704f;
-    --hero-ink: #f1faf5;
-    --hero-over: #ffc970;
-    --carb: #c08a22;
-    --protein: #e8698a;
-    --fat: #5ea2ea;
-    --warn: #f08a5a;
-    --warn-soft: #3a2218;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    --bg: #0E1715; --surface: #16221F; --sunk: #1D2C28; --ink: #E8EEE8; --muted: #95A59E; --line: #2A3B36;
+    --food: #d95fb2; --food-ink: #F7A3DB; --heart: #338ced; --heart-ink: #7DB8FF;
+    --train: #e76624; --calm: #e3b43a; --load: #22b8cf; --crit-ink: #FF9C8F;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0d1411;
-  --surface: #17211c;
-  --inset: #202c26;
-  --ink: #e8efe9;
-  --ink-2: #9aaba1;
-  --line: #29372f;
-  --accent: #3fc48d;
-  --accent-ink: #06231a;
-  --accent-soft: #173427;
-  --hero-a: #0a3f2e;
-  --hero-b: #14704f;
-  --hero-ink: #f1faf5;
-  --hero-over: #ffc970;
-  --carb: #c08a22;
-  --protein: #e8698a;
-  --fat: #5ea2ea;
-  --warn: #f08a5a;
-  --warn-soft: #3a2218;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+  --bg: #0E1715; --surface: #16221F; --sunk: #1D2C28; --ink: #E8EEE8; --muted: #95A59E; --line: #2A3B36;
+  --food: #d95fb2; --food-ink: #F7A3DB; --heart: #338ced; --heart-ink: #7DB8FF;
+  --train: #e76624; --calm: #e3b43a; --load: #22b8cf; --crit-ink: #FF9C8F;
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.45;
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
-h2, h3 { text-wrap: balance; }
-.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
-
-#app {
-  position: relative;
-  height: 100%;
-  max-width: 560px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-#scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.view { display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
-.pad { padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
-
-/* ---------- Kop met ring ---------- */
-.hero {
-  background: linear-gradient(155deg, var(--hero-a), var(--hero-b));
-  color: var(--hero-ink);
-  padding: calc(14px + env(safe-area-inset-top)) 16px 58px;
-  border-radius: 0 0 30px 30px;
-  position: relative;
-  overflow: hidden;
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  width: 340px; height: 340px;
-  right: -150px; top: -170px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .07);
-  pointer-events: none;
-}
-.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; z-index: 1; }
-.brand { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
-.datenav { display: flex; align-items: center; gap: 2px; background: rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px; }
-.datenav button { color: inherit; height: 32px; min-width: 32px; border-radius: 999px; display: grid; place-items: center; }
-.datenav button:disabled { opacity: .35; cursor: default; }
-.datenav .datelabel { padding: 0 10px; font-weight: 600; font-size: 14px; }
-.datenav button:not(:disabled):hover { background: rgba(255, 255, 255, .16); }
-.hero :focus-visible { outline-color: #fff; }
-
-.ringrow { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 14px; position: relative; z-index: 1; }
-.sidestat { text-align: center; }
-.sidestat .num { font-size: 22px; font-weight: 700; display: block; line-height: 1.1; }
-.sidestat span:last-child { font-size: 12px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
-.ring { position: relative; width: 176px; height: 176px; }
-.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
-.ring .track { fill: none; stroke: rgba(255, 255, 255, .2); stroke-width: 11; }
-.ring .prog { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .7s cubic-bezier(.2, .8, .2, 1), stroke .3s; }
-.hero.over .ring .prog { stroke: var(--hero-over); }
-.ring .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.ring .center .num { font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
-.ring .center span:last-child { font-size: 13px; opacity: .9; margin-top: 4px; }
-
-/* ---------- Kaarten ---------- */
-.card { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; }
-.card h2 { font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.muted { color: var(--ink-2); }
+h1, h2, h3 { font-family: var(--font-display); font-stretch: 85%; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+a { color: inherit; }
+.muted { color: var(--muted); }
 .small { font-size: 13px; }
 
-.macros { margin: -44px 16px 0; position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.macro { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.macro .name { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.bar { height: 6px; border-radius: 3px; background: var(--inset); overflow: hidden; }
-.bar > i { display: block; height: 100%; border-radius: 3px; width: 0; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
-.macro .val { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.macro .val b { color: var(--ink); font-weight: 600; }
+#app { position: relative; height: 100%; overflow: hidden; }
+#scroller { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.view {
+  display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1040px; margin: 0 auto;
+  padding: calc(20px + env(safe-area-inset-top)) 16px calc(176px + env(safe-area-inset-bottom));
+}
+#view-voortgang, #view-doelen { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+.view::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: 460px; z-index: -1; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--food) 20%, transparent), transparent);
+}
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.day-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+/* ---------- Paginakop ---------- */
+.ov-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.page-h { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.page-h h1 { font-size: clamp(34px, 8vw, 52px); font-stretch: 75%; font-weight: 800; line-height: 1; text-transform: lowercase; }
+.kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ov-nav { display: flex; gap: 6px; flex: none; }
+.iconbtn {
+  position: relative; width: 40px; height: 40px; border-radius: 50%; flex: none;
+  border: 1px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; justify-content: center;
+}
+.iconbtn:hover { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.iconbtn:disabled { opacity: .35; cursor: default; }
+.iconbtn:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ov-nav input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.ov-nav input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+
+/* ---------- Kaarten en tegels ---------- */
+.card {
+  background: color-mix(in srgb, var(--c, var(--surface)) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--c, var(--line)) 26%, var(--line));
+  border-radius: 22px; padding: 16px; min-width: 0;
+}
+.card h2 { font-family: var(--font-body); font-stretch: 100%; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); line-height: 1.4; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 12px; }
+.food { --c: var(--food); --ci: var(--food-ink); }
+.waterc { --c: var(--heart); --ci: var(--heart-ink); }
+
+.adv {
+  display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 26px;
+  background: color-mix(in srgb, var(--c) 15%, var(--surface)); border-color: color-mix(in srgb, var(--c) 34%, var(--line));
+}
+.adv-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.adv .kicker { color: var(--ink); }
+.adv .kicker i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 3px; }
+.adv h2 { font-family: var(--font-display); font-stretch: 85%; letter-spacing: -.01em; text-transform: none; color: var(--ink); font-size: clamp(27px, 7.4vw, 34px); line-height: 1.08; font-weight: 800; }
+.adv p:not(.small, .status) { font-size: 16px; line-height: 1.5; max-width: 56ch; }
+.adv-i { position: relative; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 24%, transparent); }
+.adv-i b { position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; border-radius: 50%; background: var(--good); color: #06210b; font-size: 12px; line-height: 19px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+
+.ov-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ov-tiles.three > :last-child { grid-column: 1 / -1; }
+.ot {
+  display: flex; flex-direction: column; gap: 7px; padding: 15px 16px 18px; border-radius: 22px; min-width: 0;
+  background: color-mix(in srgb, var(--c) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 26%, var(--line));
+}
+.ot-h { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ot-s { font-size: 13px; color: var(--muted); min-height: 19px; }
+.big { display: block; font-family: var(--font-display); font-stretch: 75%; font-weight: 800; font-size: clamp(40px, 11.5vw, 50px); line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ci, var(--ink)); }
+.big small { font-family: var(--font-body); font-stretch: 100%; font-size: 14px; font-weight: 700; letter-spacing: 0; opacity: .75; margin-left: 4px; }
+.ob { position: relative; display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 13%, transparent); margin-top: 4px; overflow: hidden; }
+.ob > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--c); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.ob.lg { height: 14px; border-radius: 7px; margin: 6px 0 4px; }
+.ob.lg > i { border-radius: 7px; }
+.wbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.wbtns button { height: 40px; border-radius: 999px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--ci); }
+.wbtns button:disabled { opacity: .4; cursor: default; }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .c-carb { background: var(--carb); } .c-protein { background: var(--protein); } .c-fat { background: var(--fat); }
 
 .left-card { display: flex; flex-direction: column; gap: 10px; }
 .left-card p { max-width: 60ch; }
-.nudge { font-size: 13px; color: var(--ink-2); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 0 18px; border-radius: 999px;
-  font-weight: 600; background: var(--accent); color: var(--accent-ink);
+  min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--ink);
+  font-weight: 700; background: var(--ink); color: var(--surface);
 }
 .btn:disabled { opacity: .5; cursor: default; }
-.btn.ghost { background: var(--accent-soft); color: var(--accent); }
-.btn.plain { background: var(--inset); color: var(--ink); }
-.btn.danger { background: var(--warn-soft); color: var(--warn); }
-.btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
-.linkbtn { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.btn.ghost, .btn.plain { background: transparent; color: var(--ink); border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.btn.danger { background: transparent; color: var(--crit-ink); border-color: var(--crit); }
+.btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.linkbtn { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
+/* Maaltijden */
 .meal-head { display: flex; align-items: center; gap: 12px; }
-.meal-icon { width: 40px; height: 40px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.meal-icon { width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--food) 24%, transparent); place-items: center; flex: none; }
 .meal-head .title { flex: 1; min-width: 0; }
-.meal-head .title h2 { line-height: 1.2; }
-.meal-head .title span { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.addbtn { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-.entries { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.entries li + li { border-top: 1px solid var(--line); }
-.entry { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 2px; text-align: left; }
+.meal-head .title span { display: block; font-size: 13px; color: var(--muted); }
+.meal-head .title .big { font-size: 26px; color: var(--ink); }
+.meal-head .title .big small { font-size: 13px; }
+.addbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; flex: none; }
+.addbtn:hover { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); }
+.entries { list-style: none; margin: 12px 0 -6px; padding: 0; }
+.entries li { border-top: 1px solid var(--line); }
+.entry { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; }
 .entry .what { flex: 1; min-width: 0; }
-.entry .what b { font-weight: 600; display: block; overflow-wrap: anywhere; }
-.entry .what span { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
-.entry .kcal { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-.entry .kcal small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+.entry .what b { font-weight: 700; display: block; overflow-wrap: anywhere; }
+.entry .what span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.entry .kcal { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.entry .kcal small { font-weight: 400; color: var(--muted); font-size: 12px; }
 
-.water { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.glasses { display: flex; gap: 4px; flex-wrap: wrap; }
-.glass { width: 30px; height: 38px; display: grid; place-items: center; color: var(--line); }
-.glass.full { color: var(--fat); }
-.glass svg { width: 24px; height: 30px; }
+/* ---------- Zwevende invoerbalk en tabs ---------- */
+#dock { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
+#dock > * { pointer-events: auto; }
+#composer { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 520px; padding: 6px 6px 6px 20px; border-radius: 999px; background: var(--ink); color: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+#composer-text { flex: 1; text-align: left; font-weight: 600; min-height: 44px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#composer-photo, #composer-go { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+#composer-go { background: var(--food); color: #fff; }
+#composer :focus-visible { outline-color: var(--surface); outline-offset: -3px; }
+nav.tabs { display: flex; gap: 2px; padding: 5px; border-radius: 24px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  nav.tabs { background: color-mix(in srgb, var(--surface) 68%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); }
+}
+nav.tabs a { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; min-width: clamp(84px, 25vw, 104px); border-radius: 19px; color: color-mix(in srgb, var(--ink) 74%, transparent); text-decoration: none; font-weight: 700; font-size: 11px; white-space: nowrap; }
+nav.tabs a svg { width: 17px; height: 17px; }
+nav.tabs a[aria-current="page"] { background: color-mix(in srgb, var(--ink) 11%, transparent); color: var(--ink); }
+nav.tabs a:focus-visible { outline-offset: -2px; }
 
-/* ---------- Onderbalk ---------- */
-#dock { background: var(--surface); border-top: 1px solid var(--line); padding: 10px 12px calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
-#composer { display: flex; align-items: center; gap: 8px; background: var(--inset); border-radius: 999px; padding: 5px 5px 5px 18px; }
-#composer-text { flex: 1; text-align: left; color: var(--ink-2); min-height: 44px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#composer-photo { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--accent); display: grid; place-items: center; flex: none; }
-#composer-go { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
-nav.tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
-nav.tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; font-size: 12px; font-weight: 600; color: var(--ink-2); text-decoration: none; border-radius: 12px; }
-nav.tabs a[aria-current="page"] { color: var(--accent); }
-
-/* ---------- Paginakop voor Voortgang en Doelen ---------- */
-.pagehead { padding: calc(20px + env(safe-area-inset-top)) 16px 4px; }
-.pagehead h1 { font-family: var(--font-display); font-weight: 800; font-size: 28px; letter-spacing: -.02em; }
-.pagehead p { color: var(--ink-2); max-width: 60ch; }
-
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.tile { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; min-width: 0; }
-.tile .num { font-size: 22px; font-weight: 700; display: block; line-height: 1.15; }
-.tile span:last-child { font-size: 12.5px; color: var(--ink-2); }
-
-/* Weekgrafiek */
-.key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.key i { width: 14px; height: 0; border-top: 2px solid var(--ink-2); display: inline-block; }
+/* ---------- Voortgang ---------- */
+.key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.key i { width: 14px; height: 0; border-top: 2px solid var(--muted); display: inline-block; }
 .week-plot { position: relative; height: 150px; margin-top: 22px; border-bottom: 1px solid var(--line); }
 .week-cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
-.week-col { position: relative; height: 100%; border-radius: 8px 8px 0 0; }
-.week-col:hover, .week-col[aria-pressed="true"] { background: var(--inset); }
-.week-col .wbar { position: absolute; left: 50%; bottom: 0; width: 22px; margin-left: -11px; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
-.week-col.over .wbar { background: var(--warn); }
+.week-col { position: relative; height: 100%; border-radius: 10px 10px 0 0; }
+.week-col:hover, .week-col[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.week-col .wbar { position: absolute; left: 50%; bottom: 0; width: 24px; margin-left: -12px; border-radius: 6px 6px 0 0; background: var(--food); min-height: 2px; }
+.week-col.over .wbar { background: var(--calm); }
 .week-col.empty .wbar { background: var(--line); }
-.week-col .wval { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.goal-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--ink-2); pointer-events: none; }
+.week-col .wval { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.goal-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--muted); pointer-events: none; }
 .week-labels { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 6px; }
-.week-labels span { text-align: center; font-size: 12px; color: var(--ink-2); }
-.week-labels span.sel { color: var(--ink); font-weight: 700; }
+.week-labels span { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.week-labels span.sel { color: var(--ink); }
 .readout { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
 .readout b { font-variant-numeric: tabular-nums; }
 
 /* Weekreview */
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.versus > div { background: var(--inset); border-radius: 14px; padding: 12px; min-width: 0; }
-.versus .num { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; margin: 2px 0; }
-.versus .lbl { font-size: 13px; font-weight: 600; }
-.versus .sub { font-size: 12.5px; color: var(--ink-2); display: block; }
-.review p { max-width: 60ch; }
+.versus > div { background: color-mix(in srgb, var(--c, var(--ink)) 10%, var(--surface)); border-radius: 18px; padding: 14px; min-width: 0; }
+.versus .num { display: block; font-family: var(--font-display); font-stretch: 75%; font-size: clamp(26px, 7.6vw, 32px); font-weight: 800; line-height: 1.1; margin: 3px 0; color: var(--ci, var(--ink)); font-variant-numeric: tabular-nums; }
+.versus .lbl { font-size: 14px; font-weight: 700; }
+.versus .sub { font-size: 13px; color: var(--muted); display: block; }
 .weeks { margin-top: 2px; }
 .weeks > * { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 6px; width: 100%; padding: 0 8px; text-align: right; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .weeks > * > :first-child { text-align: left; }
-.weeks .head { font-size: 12.5px; color: var(--ink-2); padding-bottom: 6px; }
-.weeks button { min-height: 44px; border-top: 1px solid var(--line); }
-.weeks button[aria-pressed="true"] { background: var(--inset); font-weight: 700; }
+.weeks .head { font-size: 12.5px; font-weight: 600; color: var(--muted); padding-bottom: 6px; }
+.weeks button { min-height: 44px; border-top: 1px solid color-mix(in srgb, var(--c) 20%, var(--line)); }
+.weeks button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 12px; border-top-color: transparent; font-weight: 700; }
 
 /* Beweging uit Apple Health */
 .moves > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -267,148 +215,161 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 /* Macroverdeling */
 .stack-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
 .stack-row + .stack-row { margin-top: 8px; }
-.stack-row > span { font-size: 13px; color: var(--ink-2); }
-.stack { display: flex; gap: 2px; height: 14px; }
-.stack i { display: block; height: 100%; min-width: 2px; }
-.stack i:first-child { border-radius: 4px 0 0 4px; } .stack i:last-child { border-radius: 0 4px 4px 0; }
-.legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stack-row > span { font-size: 13px; color: var(--muted); }
+.mbar { display: flex; gap: 3px; height: 16px; }
+.mbar i { display: block; height: 100%; min-width: 2px; border-radius: 5px; }
+.mbar i:first-child { border-radius: 8px 5px 5px 8px; } .mbar i:last-child { border-radius: 5px 8px 8px 5px; }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px 6px; margin-top: 14px; }
 .legend div { font-size: 13px; min-width: 0; }
-.legend .name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.legend .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-.legend .v { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.legend .name { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.legend .sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.legend .v { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Gewicht */
-.wchart { display: block; width: 100%; touch-action: pan-y; }
-.wchart text { font-family: var(--font-body); font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wchart { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.wchart text { font-family: var(--font-body); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 .wchart .grid { stroke: var(--line); stroke-width: 1; }
-.wchart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.wchart .area { fill: var(--accent); opacity: .1; }
-.wchart .raw { fill: var(--ink-2); opacity: .5; }
-.wchart .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
-.wchart .target { stroke: var(--ink-2); stroke-width: 1; }
-.wchart .cross { stroke: var(--ink-2); stroke-width: 1; }
+.wchart .line { fill: none; stroke: var(--food); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.wchart .area { fill: var(--food); opacity: .1; }
+.wchart .raw { fill: var(--muted); opacity: .5; }
+.wchart .pt { fill: var(--food); stroke: var(--surface); stroke-width: 2; }
+.wchart .target { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.wchart .cross { stroke: var(--muted); stroke-width: 1; }
 .wchart .endlabel { fill: var(--ink); font-weight: 700; font-size: 12.5px; }
 .wkey { display: flex; gap: 16px; margin-top: 4px; }
-.wkey i.trend { border-top-color: var(--accent); }
-.wkey i.raw { width: 7px; height: 7px; border: 0; border-radius: 50%; background: var(--ink-2); opacity: .6; }
+.wkey i.trend { border-top-color: var(--food); }
+.wkey i.raw { width: 7px; height: 7px; border: 0; border-radius: 50%; background: var(--muted); opacity: .6; }
 .inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.wlist { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.wlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-variant-numeric: tabular-nums; }
-.wlist li + li { border-top: 1px solid var(--line); }
-.iconbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); flex: none; }
-.iconbtn:hover { background: var(--inset); }
+.wlist { list-style: none; margin: 12px 0 0; padding: 0; }
+.wlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 
 /* ---------- Formulieren ---------- */
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field > label, .field > .lbl { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.field > label, .field > .lbl { font-size: 13px; font-weight: 600; }
 .input, select.input, textarea.input {
-  width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
-  border: 1.5px solid var(--line); background: var(--surface); font-size: 16px;
+  width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); font-size: 16px;
 }
 textarea.input { resize: none; line-height: 1.4; }
-.input:focus { outline: none; border-color: var(--accent); }
+.input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
 .unit { position: relative; }
 .unit .input { padding-right: 48px; }
-.unit span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-2); font-size: 14px; pointer-events: none; }
+.unit span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.grid3 .field { justify-content: flex-end; }
 .stackf { display: flex; flex-direction: column; gap: 12px; }
-.seg { display: flex; background: var(--inset); border-radius: 12px; padding: 3px; gap: 3px; }
-.seg button { flex: 1; min-height: 38px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--ink-2); padding: 0 6px; }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { min-height: 36px; padding: 0 13px; border-radius: 999px; background: var(--inset); font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.bignum { font-family: var(--font-display); font-weight: 800; font-size: 40px; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.note { background: var(--inset); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--sunk); border: 1px solid var(--line); }
+.seg button { flex: 1; min-height: 38px; border-radius: 999px; font-weight: 700; font-size: 14px; padding: 0 6px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { min-height: 38px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--sun); border-color: var(--sun); color: var(--on-sun); }
+.bignum { font-family: var(--font-display); font-stretch: 75%; font-weight: 800; font-size: clamp(46px, 12vw, 64px); letter-spacing: -.01em; line-height: 1; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.note { background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.adv .note:not(.small) { font-size: 15px; }
+.note.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); }
 .slider-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
-.slider-row label { font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.slider-row output { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink-2); text-align: right; }
+.slider-row label { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.slider-row output { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); text-align: right; }
 .slider-row output b { color: var(--ink); }
-.slider-row input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
+.slider-row input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--food); height: 28px; margin: 0; }
+details summary { cursor: pointer; }
 
 /* ---------- Inloggen (alleen de eigen app) ---------- */
 #auth {
-  position: absolute; inset: 0; z-index: 30; overflow-y: auto;
-  background: linear-gradient(160deg, var(--hero-a), var(--hero-b)); color: var(--hero-ink);
-  display: flex; flex-direction: column; justify-content: center; gap: 18px;
-  padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+  position: fixed; inset: 0; z-index: 30; overflow-y: auto;
+  background: linear-gradient(color-mix(in srgb, var(--food) 20%, transparent), transparent 460px) var(--bg);
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  padding: calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
 }
-#auth .auth-brand { font-family: var(--font-display); font-weight: 800; font-size: 40px; letter-spacing: -.03em; line-height: 1; }
-#auth .auth-sub { opacity: .85; margin-top: 6px; }
-#auth .auth-wait { display: flex; gap: 10px; align-items: center; opacity: .9; }
-#auth form { background: var(--surface); color: var(--ink); border-radius: 26px; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .25); }
-#auth form h1 { font-family: var(--font-display); font-size: 23px; font-weight: 700; letter-spacing: -.01em; }
+#auth > * { width: 100%; max-width: 400px; }
+#auth > :first-child { margin-top: auto; } #auth > :last-child { margin-bottom: auto; }
+#auth .auth-brand { font-family: var(--font-display); font-stretch: 75%; font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -.01em; text-transform: lowercase; }
+#auth .auth-sub { color: var(--muted); margin-top: 6px; }
+#auth .auth-wait { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+#auth form { background: var(--surface); border: 1px solid var(--line); border-radius: 26px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+#auth form h1 { font-size: 26px; font-weight: 800; }
 #auth .auth-switch { text-align: center; font-size: 14.5px; }
 .member { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .member:first-child { border-top: 0; }
 .member .who { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
 .member .who b { display: block; }
-.sheet-body h3 { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.sheet-body h3 { font-size: 19px; }
 .sheet-body section + section { border-top: 1px solid var(--line); padding-top: 16px; }
-.copybox { background: var(--inset); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
+.copybox { background: var(--sunk); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; overflow-wrap: anywhere; user-select: all; }
 
 /* ---------- Invoerblad ---------- */
-#backdrop { position: absolute; inset: 0; background: rgba(8, 18, 13, .5); z-index: 10; }
+#backdrop { position: fixed; inset: 0; background: rgba(6, 12, 10, .55); z-index: 10; }
 #sheet {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 11;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; margin: 0 auto; max-width: 560px;
   max-height: 92%; overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface); border-radius: 26px 26px 0 0;
+  background: var(--surface); border: 1px solid var(--line); border-bottom: 0; border-radius: 26px 26px 0 0;
   padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
   box-shadow: 0 -10px 40px rgba(0, 0, 0, .2);
   animation: rise .28s cubic-bezier(.2, .8, .2, 1);
 }
+#sheet:focus { outline: none; }
 @keyframes rise { from { transform: translateY(28px); } to { transform: none; } }
 .sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.sheet-head h2 { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.sheet-head h2 { font-size: 27px; font-weight: 800; line-height: 1.08; }
 .sheet-body { display: flex; flex-direction: column; gap: 14px; }
-.speak { display: flex; gap: 10px; align-items: stretch; }
-.micbtn { width: 56px; min-height: 56px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; position: relative; }
-.micbtn.live { background: var(--warn); color: #fff; }
-.micbtn.live::after { content: ""; position: absolute; inset: -5px; border-radius: 22px; border: 2px solid var(--warn); opacity: .5; animation: pulse 1.4s ease-out infinite; }
+.speak { display: flex; gap: 8px; align-items: stretch; }
+.micbtn { width: 56px; min-height: 56px; border-radius: 50%; background: var(--food); color: #fff; display: grid; place-items: center; flex: none; position: relative; }
+.micbtn.live { background: var(--crit); }
+.micbtn.live::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--crit); opacity: .5; animation: pulse 1.4s ease-out infinite; }
 @keyframes pulse { from { transform: scale(.94); opacity: .7; } to { transform: scale(1.12); opacity: 0; } }
-.micbtn.photo { background: var(--inset); color: var(--ink); }
-.photo-preview { display: flex; align-items: center; gap: 12px; background: var(--inset); border-radius: 16px; padding: 8px; }
+.micbtn.photo { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.photo-preview { display: flex; align-items: center; gap: 12px; background: var(--sunk); border-radius: 18px; padding: 8px; }
 .photo-preview img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; }
-.photo-preview span { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink-2); }
+.photo-preview > span { flex: 1; min-width: 0; font-size: 13.5px; color: var(--muted); }
 .heard-photo { display: flex; gap: 12px; align-items: center; }
 .heard-photo img { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex: none; }
-.speak .btn { flex: 1; min-height: 56px; border-radius: 18px; font-size: 16px; }
-.partial { min-height: 20px; font-size: 14px; color: var(--ink-2); font-style: italic; }
+.speak .btn { flex: 1; min-height: 56px; font-size: 16px; }
+.partial { min-height: 20px; font-size: 14px; color: var(--muted); font-style: italic; }
 .status { font-size: 14px; }
-.status.err { color: var(--warn); }
+.status.err { color: var(--crit-ink); }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.heard { font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--line); padding-left: 10px; overflow-wrap: anywhere; }
-.ritem { border: 1.5px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.heard { font-size: 14px; color: var(--muted); background: var(--sunk); border-radius: 14px; padding: 10px 12px; overflow-wrap: anywhere; }
+.ritem, .idea { border: 1px solid color-mix(in srgb, var(--food) 26%, var(--line)); background: color-mix(in srgb, var(--food) 8%, var(--surface)); border-radius: 18px; padding: 14px; }
+.ritem { display: flex; flex-direction: column; gap: 10px; }
 .ritem-top { display: flex; align-items: flex-start; gap: 8px; }
 .ritem-top .what { flex: 1; min-width: 0; }
-.ritem-top b { font-weight: 600; display: block; overflow-wrap: anywhere; }
-.ritem-top span { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ritem-top b { font-weight: 700; display: block; overflow-wrap: anywhere; }
+.ritem-top .what span { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .ritem-row { display: grid; grid-template-columns: 1fr 112px; gap: 10px; align-items: center; }
-.ritem .mac { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ritem .mac { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sheet-actions { display: flex; gap: 10px; }
 .sheet-actions .btn { flex: 1; }
 .sheet-actions .btn.narrow { flex: 0 0 auto; }
-.idea { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px; }
+.idea { display: flex; align-items: center; gap: 12px; }
 .idea .what { flex: 1; min-width: 0; }
-.idea b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.idea span { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.idea b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.idea .what span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 #toast {
-  position: absolute; left: 16px; right: 16px; bottom: 150px; z-index: 20;
-  background: var(--ink); color: var(--bg); border-radius: 14px; padding: 10px 14px;
+  position: absolute; left: 16px; right: 16px; bottom: calc(152px + env(safe-area-inset-bottom)); z-index: 20; max-width: 520px; margin: 0 auto;
+  background: var(--ink); color: var(--surface); border-radius: 18px; padding: 12px 16px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25); font-size: 14px; font-weight: 600;
 }
 #toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
 
-@media (max-width: 359px) {
-  .ring { width: 150px; height: 150px; }
-  .ring .center .num { font-size: 38px; }
-  .macros { gap: 10px; padding: 14px 12px; }
+/* Vanaf 860 pixels breed: twee kolommen. Vanaf 980: tabs bovenaan, net als in het dashboard. */
+@media (min-width: 860px) {
+  .day-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .cols { display: block; columns: 2; column-gap: 12px; }
+  .cols > * { break-inside: avoid; margin-bottom: 12px; }
+}
+@media (min-width: 980px) {
+  .view { padding-top: 80px; padding-bottom: 112px !important; }
+  #dock { display: contents; }
+  #composer { position: absolute; z-index: 5; left: 0; right: 0; bottom: 20px; margin: 0 auto; }
+  nav.tabs { position: absolute; z-index: 5; top: 10px; left: 50%; transform: translateX(-50%); border-radius: 999px; gap: 4px; }
+  nav.tabs a { flex-direction: row; gap: 7px; padding: 9px 14px; min-width: 0; border-radius: 999px; font-size: 14px; }
+  #toast { bottom: 96px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -421,47 +382,30 @@ textarea.input { resize: none; line-height: 1.4; }
 
     <!-- Dagboek -->
     <section class="view" id="view-dagboek" aria-label="Dagboek">
-      <header class="hero" id="hero">
-        <div class="hero-top">
-          <span class="brand">Eton</span>
-          <div class="datenav">
-            <button type="button" id="date-prev" aria-label="Vorige dag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <button type="button" id="date-label" class="datelabel" title="Terug naar vandaag">Vandaag</button>
-            <button type="button" id="date-next" aria-label="Volgende dag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-          </div>
-        </div>
-        <div class="ringrow">
-          <div class="sidestat"><span class="num" id="stat-eaten">0</span><span>gegeten</span></div>
-          <div class="ring">
-            <svg viewBox="0 0 200 200" aria-hidden="true">
-              <circle class="track" cx="100" cy="100" r="88"/>
-              <circle class="prog" id="ring-prog" cx="100" cy="100" r="88" stroke-dasharray="552.92" stroke-dashoffset="552.92"/>
-            </svg>
-            <div class="center" id="ring-center"><span class="num" id="ring-num">2.000</span><span id="ring-label">kcal over</span></div>
-          </div>
-          <div class="sidestat"><span class="num" id="stat-goal">2.000</span><span>doel</span></div>
+      <header class="ov-h">
+        <div class="page-h"><span class="kicker" id="date-kicker"></span><h1 id="date-label">vandaag</h1></div>
+        <div class="ov-nav">
+          <button type="button" class="iconbtn" id="date-prev" aria-label="Vorige dag"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <label class="iconbtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v15H4zM4 10.5h16M8.5 3v4M15.5 3v4"/></svg><input type="date" id="date-pick" aria-label="Kies een dag"></label>
+          <button type="button" class="iconbtn" id="date-next" aria-label="Volgende dag"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </header>
-
-      <div class="card macros" id="macros" aria-label="Macro's vandaag">
-        <div class="macro"><span class="name"><i class="dot c-carb"></i>Koolhydraten</span><div class="bar"><i class="c-carb" id="bar-c"></i></div><span class="val" id="val-c"></span></div>
-        <div class="macro"><span class="name"><i class="dot c-protein"></i>Eiwit</span><div class="bar"><i class="c-protein" id="bar-p"></i></div><span class="val" id="val-p"></span></div>
-        <div class="macro"><span class="name"><i class="dot c-fat"></i>Vet</span><div class="bar"><i class="c-fat" id="bar-f"></i></div><span class="val" id="val-f"></span></div>
+      <div class="day-cols">
+        <div class="stack" id="day-summary"></div>
+        <div class="stack" id="day-meals"></div>
       </div>
-
-      <div class="pad" id="diary-body"></div>
     </section>
 
     <!-- Voortgang -->
     <section class="view" id="view-voortgang" aria-label="Voortgang" hidden>
-      <header class="pagehead"><h1>Voortgang</h1><p>Je weekreview, je calorieën en je gewicht.</p></header>
-      <div class="pad" id="progress-body"></div>
+      <header class="ov-h"><div class="page-h"><span class="kicker">Week en gewicht</span><h1>Voortgang</h1></div></header>
+      <div class="stack cols" id="progress-body"></div>
     </section>
 
     <!-- Doelen -->
     <section class="view" id="view-doelen" aria-label="Doelen" hidden>
-      <header class="pagehead"><h1>Doelen</h1><p>Stel je gewichtsdoel, caloriedoel en macroverdeling in.</p></header>
-      <div class="pad" id="goals-body"></div>
+      <header class="ov-h"><div class="page-h"><span class="kicker">Instellen</span><h1>Doelen</h1></div></header>
+      <div class="stack cols" id="goals-body"></div>
     </section>
   </main>
 
@@ -521,7 +465,10 @@ const ICONS = {
   bowl: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1.5-1.5 1.5-3M13 7c0-1.5 1.5-1.5 1.5-3"/></svg>',
   plate: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="12" r="6"/><circle cx="13" cy="12" r="2.2"/><path d="M4 4v16M4 4c-1.5 2-1.5 6 0 7"/></svg>',
   apple: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-2-1.6-6-1.2-6 4 0 4 2.5 8 4.5 8 .8 0 1-.5 1.5-.5s.7.5 1.5.5c2 0 4.500-4 4.500-8 0-5.200-4-5.600-6-4z"/><path d="M12 8c0-2 1-3.500 3-4"/></svg>',
-  glass: '<svg viewBox="0 0 24 30" fill="currentColor"><path d="M4 2h16l-2 24a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/></svg>',
+  minus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  fork: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5.500S15.500 3 17 3z"/></svg>',
+  chart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  target: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/></svg>',
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18"/></svg>',
 };
 function icon(name, cls) {
@@ -1049,50 +996,71 @@ function renderAll(fromSync) {
 /* =====================================================================
    Dagboek
    ===================================================================== */
-const RING_C = 2 * Math.PI * 88;
+// De conclusiekaart bovenaan een pagina en een tegel met één cijfer, zoals in het dashboard.
+function advHead(kicker, iconName, title, check) {
+  const mark = icon(iconName, 'adv-i');
+  if (check) mark.append(h('b', { text: '✓' }));
+  return [h('div', { class: 'adv-h' }, h('span', { class: 'kicker' }, h('i', {}), kicker), mark), h('h2', { text: title })];
+}
+const bar = (pct, cls) => h('span', { class: 'ob' + (cls ? ' ' + cls : '') }, h('i', { style: 'width:' + clamp(pct || 0, 0, 100) + '%' }));
+function tile(label, value, unit, sub, pct) {
+  return h('div', { class: 'ot food' }, h('span', { class: 'ot-h', text: label }),
+    h('span', { class: 'big' }, value, unit ? h('small', { text: unit }) : null),
+    h('span', { class: 'ot-s', text: sub }), pct == null ? null : bar(pct));
+}
+function waterTile(date, water) {
+  const step = n => () => {
+    editDay(date, d => { d.water = clamp(d.water + n, 0, 20); }); renderDiary();
+    const btn = $(n > 0 ? '#water-more' : '#water-less');
+    (btn.disabled ? $('#water-more') : btn).focus({ preventScroll: true });
+  };
+  return h('div', { class: 'ot waterc' }, h('span', { class: 'ot-h', text: 'Water' }),
+    h('span', { class: 'big', role: 'status', 'aria-label': plural(water, 'glas', 'glazen') + ' water van ' + WATER_GOAL }, String(water), h('small', { text: 'van ' + WATER_GOAL + ' glazen' })),
+    h('div', { class: 'wbtns' },
+      h('button', { type: 'button', id: 'water-less', 'aria-label': 'Een glas water minder', disabled: !water, onclick: step(-1) }, icon('minus')),
+      h('button', { type: 'button', id: 'water-more', 'aria-label': 'Een glas water erbij', disabled: water >= 20, onclick: step(1) }, icon('plus'))));
+}
 
 function renderDiary() {
   const date = selDate(), today = todayKey();
   const day = getDay(date), g = goals(), t = totals(day);
   const left = g.kcal - t.kcal;
 
-  $('#date-label').textContent = dateLabel(date);
+  $('#date-label').textContent = dateLabel(date).replace('.', '');
+  $('#date-kicker').textContent = DF_LONG.format(fromKey(date));
   $('#date-next').disabled = date >= today;
-  $('#stat-eaten').textContent = fmt(t.kcal);
-  $('#stat-goal').textContent = fmt(g.kcal);
-  $('#ring-num').textContent = fmt(Math.abs(left));
-  $('#ring-label').textContent = left >= 0 ? 'kcal over' : 'kcal te veel';
-  $('#hero').classList.toggle('over', left < 0);
-  $('#ring-prog').style.strokeDashoffset = String(RING_C * (1 - clamp(t.kcal / g.kcal, 0, 1)));
-  for (const m of MACROS) {
-    $('#bar-' + m.k).style.width = clamp(t[m.k] / g[m.k] * 100, 0, 100) + '%';
-    const val = $('#val-' + m.k);
-    val.replaceChildren(h('b', { text: fmt(t[m.k]) }), ' / ' + fmt(g[m.k]) + ' g');
-  }
+  $('#date-pick').max = today;
+  $('#date-pick').value = date;
 
-  const body = $('#diary-body');
-  const kids = [];
-
+  const top = [dayCard(date, today, day, g, t, left)];
   if (S.profile.intro && !g.complete) {
-    kids.push(h('div', { class: 'card left-card' },
+    top.push(h('div', { class: 'card left-card' },
       h('h2', { text: 'Stel je eigen doel in' }),
-      h('p', { class: 'muted', text: 'Nu rekent Eton met 2.000 kcal per dag. Vul je gewicht en doelgewicht in voor een doel dat bij jou past.' }),
+      h('p', { text: 'Nu rekent de app met 2.000 kcal per dag. Vul je gewicht en doelgewicht in voor een doel dat bij jou past.' }),
       h('div', { class: 'chips' },
         h('button', { type: 'button', class: 'btn sm', onclick: () => showView('doelen') }, 'Doelen instellen'),
         h('button', { type: 'button', class: 'btn sm plain', onclick: () => { editProfile(p => { p.intro = false; }); renderDiary(); } }, 'Later'))));
   }
+  // Eiwit eerst, net als in het dashboard.
+  top.push(h('div', { class: 'ov-tiles' },
+    ['p', 'c', 'f'].map(k => {
+      const rest = Math.round(g[k]) - Math.round(t[k]);
+      return tile(MACROS.find(m => m.k === k).label, fmt(t[k]), 'gram',
+        'doel ' + fmt(g[k]) + (rest > 0 ? ', nog ' + fmt(rest) : rest < 0 ? ', ' + fmt(-rest) + ' erboven' : ''), t[k] / g[k] * 100);
+    }),
+    waterTile(date, day.water)));
+  $('#day-summary').replaceChildren(...top);
 
-  kids.push(leftCard(date, today, day, g, t, left));
-
+  const kids = [];
   for (const meal of MEALS) {
     const list = day.entries.filter(e => e.meal === meal.id);
     const sum = list.reduce((a, e) => a + e.kcal, 0);
-    kids.push(h('section', { class: 'card' },
+    kids.push(h('section', { class: 'card food' },
       h('div', { class: 'meal-head' },
         icon(meal.icon, 'meal-icon'),
         h('div', { class: 'title' },
           h('h2', { text: meal.label }),
-          h('span', { text: list.length ? fmt(sum) + ' kcal' : 'Nog niets gelogd' })),
+          list.length ? h('div', { class: 'big' }, fmt(sum), h('small', { text: 'kcal' })) : h('span', { text: 'Nog niets gelogd' })),
         h('button', { type: 'button', class: 'addbtn', 'aria-label': meal.label + ' toevoegen', onclick: () => openInput(meal.id) }, icon('plus'))),
       list.length ? h('ul', { class: 'entries' }, list.map(e =>
         h('li', {}, h('button', { type: 'button', class: 'entry', onclick: () => openEdit(date, e) },
@@ -1100,46 +1068,31 @@ function renderDiary() {
           h('span', { class: 'kcal' }, fmt(e.kcal), h('small', { text: ' kcal' })))))) : null));
   }
 
-  kids.push(h('section', { class: 'card water' },
-    h('div', {}, h('h2', { text: 'Water' }),
-      h('span', { class: 'small muted', text: fmt1(day.water * 0.25) + ' van ' + fmt1(WATER_GOAL * 0.25) + ' liter' })),
-    h('div', { class: 'glasses' }, Array.from({ length: WATER_GOAL }, (_, i) =>
-      h('button', {
-        type: 'button', class: 'glass' + (i < day.water ? ' full' : ''),
-        'aria-label': 'Glas ' + (i + 1) + (i < day.water ? ', gedronken' : ''), 'aria-pressed': String(i < day.water),
-        onclick: () => { editDay(date, d => { d.water = d.water === i + 1 ? i : i + 1; }); renderDiary(); },
-      }, icon('glass'))))));
-
-  body.replaceChildren(...kids);
+  $('#day-meals').replaceChildren(...kids);
 }
 
-function leftCard(date, today, day, g, t, left) {
-  const card = h('section', { class: 'card left-card' });
-  const rest = { c: Math.max(0, g.c - t.c), p: Math.max(0, g.p - t.p), f: Math.max(0, g.f - t.f) };
-  if (date !== today) {
-    card.append(h('h2', { text: cap(DF_LONG.format(fromKey(date))) }));
-    card.append(h('p', { text: !day.entries.length ? 'Op deze dag is niets gelogd.'
-      : 'Je at ' + fmt(t.kcal) + ' kcal, ' + (left >= 0 ? fmt(left) + ' onder' : fmt(-left) + ' boven') + ' je doel van ' + fmt(g.kcal) + '.' }));
+function dayCard(date, today, day, g, t, left) {
+  const now = date === today, some = day.entries.length > 0, near = some && Math.abs(left) < 60;
+  const title = !some && !now ? 'Niets gelogd.'
+    : near ? 'Je zit op je doel.'
+    : left >= 0 ? (now ? 'Nog ' + fmt(left) + ' kcal over.' : fmt(left) + ' kcal onder je doel.')
+    : fmt(-left) + ' kcal boven je doel.';
+  const card = h('section', { class: 'card adv food' }, advHead(now ? 'Tot nu toe' : 'Terugblik', 'fork', title, near));
+  card.append(some ? h('p', {}, h('b', { text: fmt(t.kcal) + ' kcal' }), ' gegeten, je doel is ' + fmt(g.kcal) + '.')
+    : h('p', { text: now ? 'Vertel, typ of fotografeer wat je eet. Je doel is ' + fmt(g.kcal) + ' kcal.' : 'Op deze dag staat nog niets in je dagboek.' }));
+  if (some) card.append(bar(t.kcal / g.kcal * 100, 'lg'));
+  if (!now) return card;
+  if (left <= -60) {
+    card.append(h('p', { class: 'small muted', text: 'Eén dag maakt weinig uit; kijk in Voortgang naar je weekgemiddelde.' }));
     return card;
   }
-  card.append(h('h2', { text: 'Wat kan ik nog eten?' }));
-  if (left < 0) {
-    card.append(h('p', { text: 'Je zit ' + fmt(-left) + ' kcal boven je doel. Eén dag maakt weinig uit; kijk in Voortgang naar je weekgemiddelde.' }));
-    return card;
-  }
-  if (left < 60) {
-    card.append(h('p', { text: 'Je zit precies op je doel voor vandaag.' }));
-    return card;
-  }
-  card.append(h('p', {}, 'Nog ', h('b', { text: fmt(left) + ' kcal' }), ': ongeveer ' + fmt(rest.c) + ' g koolhydraten, ' + fmt(rest.p) + ' g eiwit en ' + fmt(rest.f) + ' g vet.'));
+  if (left < 60) return card;
   const prog = t.kcal / g.kcal;
   if (prog > 0.4) {
     const lag = MACROS.map(m => ({ m, gap: prog - t[m.k] / g[m.k] })).sort((a, b) => b.gap - a.gap)[0];
-    if (lag.gap > 0.2) card.append(h('p', { class: 'nudge', text: lag.m.label + ' loopt achter op de rest. Kies daar straks iets extra van.' }));
+    if (lag.gap > 0.2) card.append(h('p', { class: 'small muted', text: lag.m.label + ' loopt achter op de rest. Kies daar straks iets extra van.' }));
   }
-  if (!aiOff) {
-    card.append(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: openIdeas }, icon('spark'), 'Ideeën die nog passen')));
-  }
+  if (!aiOff) card.append(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: openIdeas }, icon('spark'), 'Wat kan ik nog eten?')));
   return card;
 }
 
@@ -1150,7 +1103,11 @@ let weekSel = null;
 let weightSpan = 91;           // periode in de gewichtsgrafiek, in dagen
 const WEIGHT_SPANS = [[91, '3 maanden'], [365, '1 jaar'], [Infinity, 'Alles']];
 
-function chartWidth() { return Math.max(240, Math.min(560, $('#scroller').clientWidth) - 64); }
+// Binnenbreedte van een kaart: één kolom op een telefoon, twee vanaf 860 pixels (zie de CSS).
+function chartWidth() {
+  const page = Math.min(1040, $('#scroller').clientWidth) - 32;
+  return Math.max(240, (window.matchMedia('(min-width: 860px)').matches ? (page - 12) / 2 : page) - 34);
+}
 
 const round1 = v => Math.round(v * 10) / 10 || 0;
 const signed = v => v == null ? '–' : (round1(v) > 0 ? '+' : round1(v) < 0 ? '−' : '') + fmt1(Math.abs(round1(v)));
@@ -1183,9 +1140,16 @@ function reviewText(r) {
   if (r.streak >= 2) {
     t += 'Dit is al ' + r.streak + ' weken op rij zo. ' + (dir > 0
       ? 'Misschien mist er iets in je dagboek, of verbruik je minder dan de schatting.'
-      : 'Misschien schat Eton je eten te hoog in, of verbruik je meer dan de schatting.');
+      : 'Misschien schat de app je eten te hoog in, of verbruik je meer dan de schatting.');
   } else t += 'Eén week zegt nog weinig: door vocht en zout schommelt je gewicht al snel een kilo.';
   return t;
+}
+function reviewTitle(r) {
+  if (r.running) return 'Deze week loopt nog.';
+  if (r.diff == null) return !r.tdee ? 'Je verbruik is nog niet bekend.' : r.expected == null ? 'Te weinig dagen gelogd.' : 'Te weinig wegingen.';
+  if (r.weighed < 3) return 'Nog niet zeker.';
+  const dir = signOf(r.diff);
+  return !dir ? 'Je gewicht volgt je dagboek.' : dir > 0 ? 'Hoger dan verwacht.' : 'Lager dan verwacht.';
 }
 function tipPrompt(r) {
   const p = S.profile, w = currentWeight();
@@ -1220,16 +1184,17 @@ async function askWeekTip(r) {
 }
 
 function reviewCard() {
-  const card = h('section', { class: 'card review stackf' }, h('h2', { text: 'Weekreview' }));
+  const card = h('section', { class: 'card adv food' });
   const weeks = weekReviews();
   if (!weeks.length) {
-    card.append(h('p', { class: 'muted', text: 'Log een week je eten en weeg je een paar keer. Dan zie je hier of je gewicht doet wat je dagboek voorspelt.' }));
+    card.append(...advHead('Weekreview', 'chart', 'Nog geen week om te bekijken.'));
+    card.append(h('p', { text: 'Log een week je eten en weeg je een paar keer. Dan zie je hier of je gewicht doet wat je dagboek voorspelt.' }));
     return card;
   }
   // Standaard de laatste week die klaar is.
   const r = weeks.find(x => x.start === reviewSel) || weeks.find(x => !x.running) || weeks[0];
   const text = reviewText(r);
-  card.append(
+  card.append(...advHead('Weekreview', 'chart', reviewTitle(r), !r.running && r.diff != null && r.weighed >= 3 && !signOf(r.diff)),
     h('p', { class: 'muted small', text: (r.running ? 'Deze week tot nu toe' : 'Week van ' + weekLabel(r)) + ' · '
       + (r.logged ? 'gemiddeld ' + fmt(r.avg) + ' kcal per dag, ' : '') + r.logged + ' van ' + plural(r.len, 'dag', 'dagen') + ' gelogd' }),
     h('div', { class: 'versus' },
@@ -1240,9 +1205,9 @@ function reviewCard() {
         h('span', { class: 'num', text: signed(r.real) + (r.real == null ? '' : ' kg') }),
         h('span', { class: 'sub', text: 'volgens je trendlijn, ' + plural(r.weighed, 'weging', 'wegingen') }))));
   if (!S.profile.weights.length) {
-    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan Eton rekenen.' }));
+    card.append(h('p', { text: 'Log eerst je gewicht, onderaan deze pagina. Dan kan de app rekenen.' }));
   } else if (!r.tdee) {
-    card.append(h('p', {}, 'Eton kent je verbruik nog niet. ',
+    card.append(h('p', {}, 'De app kent je verbruik nog niet. ',
       h('button', { type: 'button', class: 'linkbtn', onclick: () => showView('doelen') }, 'Vul je gegevens in bij Doelen'), '.'));
   }
   if (text) card.append(h('p', { text }));
@@ -1296,7 +1261,7 @@ function movesCard() {
       kc != null || (now && now.kc != null) ? box(total != null ? 'Waarvan actief' : 'Actieve energie per dag', kc == null ? '–' : about(kc) + ' kcal', soFar(now && now.kc, about)) : null,
       st != null || (now && now.st != null) ? box('Stappen per dag', st == null ? '–' : fmt(st), soFar(now && now.st, fmt)) : null,
       sleep != null ? box('Slaap per nacht', hhmm(sleep), now && now.sl != null ? 'afgelopen nacht ' + hhmm(now.sl) : 'gemiddeld') : null),
-    total != null && tdee ? h('p', { class: 'small', text: 'Je horloge of iPhone schat je verbruik op ' + about(total) + ' kcal per dag. Eton rekent met ' + about(tdee) + ' kcal. Allebei zijn het schattingen.' }) : null,
+    total != null && tdee ? h('p', { class: 'small', text: 'Je horloge of iPhone schat je verbruik op ' + about(total) + ' kcal per dag. De app rekent met ' + about(tdee) + ' kcal. Allebei zijn het schattingen.' }) : null,
     trained.length ? h('div', { class: 'moves' }, trained.map(w => h('div', {},
       h('span', {}, h('b', { text: w.type }), h('span', { class: 'muted', text: ' · ' + dateLabel(w.d).toLowerCase() })),
       h('span', { class: 'muted', text: [fmt(w.min) + ' min', w.km ? fmt1(w.km) + ' km' : '', w.kcal ? fmt(w.kcal) + ' kcal' : ''].filter(Boolean).join(' · ') })))) : null,
@@ -1314,12 +1279,13 @@ function renderProgress() {
   const diff = ws.length > 1 ? w - ws[0].kg : null;
 
   const kids = [];
-  kids.push(h('div', { class: 'tiles' },
-    h('div', { class: 'tile' }, h('span', { class: 'num', text: logged.length ? fmt(avg) : '–' }), h('span', { text: 'kcal gemiddeld per dag' })),
-    h('div', { class: 'tile' }, h('span', { class: 'num', text: String(streak) }), h('span', { text: streak === 1 ? 'dag op rij gelogd' : 'dagen op rij gelogd' })),
-    h('div', { class: 'tile' }, h('span', { class: 'num', text: diff == null ? '–' : (diff > 0 ? '+' : '') + fmt1(diff) }), h('span', { text: ws.length && dayNr(today) - dayNr(ws[0].d) > 180 ? 'kg sinds ' + DF_MY.format(fromKey(ws[0].d)) : 'kg sinds je start' }))));
-
   kids.push(reviewCard());
+  kids.push(h('div', { class: 'ov-tiles three' },
+    tile('Gemiddeld', logged.length ? fmt(avg) : '–', logged.length ? 'kcal' : '', 'per dag, ' + logged.length + ' van 7 gelogd'),
+    tile('Op rij', String(streak), streak === 1 ? 'dag' : 'dagen', 'achter elkaar gelogd'),
+    tile('Gewicht', w == null ? '–' : fmt1(w), w == null ? '' : 'kg', w == null ? 'nog geen weging' : diff == null ? 'eerste weging'
+      : (Math.abs(diff) < 0.05 ? 'gelijk aan ' : fmt1(Math.abs(diff)) + ' kg ' + (diff < 0 ? 'lager' : 'hoger') + ' dan ')
+        + (dayNr(today) - dayNr(ws[0].d) > 180 ? 'in ' + DF_MY.format(fromKey(ws[0].d)) : 'bij je start'))));
 
   /* -- Week -- */
   if (!weekSel || !days.includes(weekSel)) weekSel = today;
@@ -1329,7 +1295,7 @@ function renderProgress() {
   kids.push(h('section', { class: 'card' },
     h('div', { class: 'card-head', style: 'margin-bottom:0' },
       h('h2', { text: 'Calorieën, laatste 7 dagen' }),
-      h('span', { class: 'key' }, h('i', {}), 'doel ' + fmt(g.kcal))),
+      h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt(g.kcal))),
     h('div', { class: 'week-plot' },
       h('div', { class: 'goal-line', style: 'bottom:' + (g.kcal / max * 100) + '%' }),
       h('div', { class: 'week-cols' }, data.map(x => {
@@ -1363,9 +1329,9 @@ function renderProgress() {
     const pctOf = k => kc[k] / tot * 100;
     macroCard.append(
       h('div', { class: 'stack-row' }, h('span', { text: 'Gegeten' }),
-        h('div', { class: 'stack' }, MACROS.map(m => h('i', { class: m.cls, style: 'width:' + pctOf(m.k) + '%' })))),
+        h('div', { class: 'mbar' }, MACROS.map(m => h('i', { class: m.cls, style: 'width:' + pctOf(m.k) + '%' })))),
       h('div', { class: 'stack-row' }, h('span', { text: 'Doel' }),
-        h('div', { class: 'stack' }, MACROS.map(m => h('i', { class: m.cls, style: 'width:' + S.profile.macros[m.k] + '%' })))),
+        h('div', { class: 'mbar' }, MACROS.map(m => h('i', { class: m.cls, style: 'width:' + S.profile.macros[m.k] + '%' })))),
       h('div', { class: 'legend' }, MACROS.map(m => h('div', {},
         h('span', { class: 'name' }, h('i', { class: 'sw ' + m.cls }), m.label),
         h('span', { class: 'v', text: fmt(pctOf(m.k)) + '% · doel ' + S.profile.macros[m.k] + '%' }),
@@ -1379,7 +1345,7 @@ function renderProgress() {
   /* -- Gewicht -- */
   const wcard = h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h2', { text: 'Gewicht' }),
-      S.profile.targetKg ? h('span', { class: 'key' }, h('i', {}), 'doel ' + fmt1(S.profile.targetKg) + ' kg') : null));
+      S.profile.targetKg ? h('span', { class: 'key' }, h('i', { style: 'border-top-style:dashed' }), 'doel ' + fmt1(S.profile.targetKg) + ' kg') : null));
   if (ws.length >= 2) {
     // Kiezen kan pas als er meer dan drie maanden aan wegingen is.
     const long = dayNr(today) - dayNr(ws[0].d) > 91;
@@ -1539,7 +1505,7 @@ function renderGoals() {
 
   /* Caloriedoel */
   goalOut.kcalBig = h('div', { class: 'bignum' });
-  goalOut.kcalWhy = h('p', { class: 'small muted' });
+  goalOut.kcalWhy = h('p', {});
   goalOut.kcalWarn = h('p', { class: 'note warn', hidden: true });
   const manualInput = h('input', { class: 'input', id: 'f-kcal', inputmode: 'numeric', autocomplete: 'off', value: String(p.kcalManual) });
   manualInput.addEventListener('input', () => {
@@ -1547,17 +1513,17 @@ function renderGoals() {
     if (v != null && v >= 800 && v <= 6000) { editProfile(q => { q.kcalManual = Math.round(v); }); updateGoalOut(); }
   });
   goalOut.manualWrap = h('div', { class: 'field' }, h('label', { for: 'f-kcal', text: 'Eigen caloriedoel' }), h('div', { class: 'unit' }, manualInput, h('span', { text: 'kcal' })));
-  kids.push(h('section', { class: 'card stackf' },
-    h('h2', { text: 'Caloriedoel per dag' }),
-    seg([['auto', 'Berekend'], ['manual', 'Eigen doel']], p.kcalMode, v => { editProfile(q => { q.kcalMode = v; }); updateGoalOut(); }, 'Soort caloriedoel'),
+  kids.unshift(h('section', { class: 'card adv food' },
+    h('div', { class: 'adv-h' }, h('span', { class: 'kicker' }, h('i', {}), 'Caloriedoel per dag'), icon('target', 'adv-i')),
     h('div', {}, goalOut.kcalBig, goalOut.kcalWhy),
+    seg([['auto', 'Berekend'], ['manual', 'Eigen doel']], p.kcalMode, v => { editProfile(q => { q.kcalMode = v; }); updateGoalOut(); }, 'Soort caloriedoel'),
     goalOut.manualWrap, goalOut.kcalWarn));
 
   /* Macroverdeling */
   goalOut.sliders = {};
   goalOut.presetNote = h('p', { class: 'small muted' });
   goalOut.presets = PRESETS.map(([name, m]) => h('button', { type: 'button', class: 'chip', onclick: () => { editProfile(q => { q.macros = { ...m }; }); updateGoalOut(); } }, name));
-  goalOut.stack = h('div', { class: 'stack' }, MACROS.map(m => h('i', { class: m.cls })));
+  goalOut.stack = h('div', { class: 'mbar' }, MACROS.map(m => h('i', { class: m.cls })));
   const sliderRows = MACROS.map(m => {
     const range = h('input', { type: 'range', id: 'f-macro-' + m.k, min: '5', max: '90', step: '5', value: String(p.macros[m.k]) });
     const out = h('output', { for: 'f-macro-' + m.k });
@@ -1595,24 +1561,24 @@ function renderGoals() {
           u.role !== 'owner' ? h('button', { type: 'button', class: 'btn sm plain', onclick: openDeleteAccount }, 'Account verwijderen') : null)));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Apple Health' }),
-        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Eton komen, met de app Health Auto Export op je iPhone.' }),
+        h('p', { class: 'small muted', text: 'Laat je gewicht en actieve energie vanzelf uit Apple Health in Voeding komen, met de app Health Auto Export op je iPhone.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openHealth }, 'Koppeling instellen'))));
       kids.push(h('section', { class: 'card stackf' },
         h('h2', { text: 'Dashboard' }),
-        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft in Eton.' }),
+        h('p', { class: 'small muted', text: 'Laat je gezondheidsdashboard je dagtotalen lezen: calorieën, macro’s, water, gewicht en je doel. Wat je precies at, blijft hier.' }),
         h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: openReader }, 'Dashboard koppelen'))));
     } else if (hasBackend) {
       appRows.push(h('div', {}, h('button', { type: 'button', class: 'btn sm ghost', onclick: () => location.reload() }, 'Inloggen')));
     }
     const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Eton op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
+    if (!installed) appRows.push(h('p', { class: 'note', text: 'Zet Voeding op je beginscherm: open het deelmenu of het menu van je browser en kies “Zet op beginscherm” of “App installeren”.' }));
   }
   kids.push(h('section', { class: 'card stackf' }, h('h2', { text: 'Je gegevens' }), goalOut.sync, ...appRows,
     !IN_CLAUDE && session ? h('div', { class: 'stackf', style: 'gap:6px' },
       h('div', {}, h('button', { type: 'button', class: 'btn sm', onclick: saveBackup }, 'Back-up bewaren')),
       h('p', { class: 'small muted', text: 'Eén bestand met je hele dagboek, je gewicht en je doelen. Bewaar het ergens waar alleen jij bij kunt.' })) : null,
     h('div', {}, wipe),
-    h('p', { class: 'small muted', text: 'Voedingswaarden zijn schattingen. Eton is geen medisch advies; overleg bij twijfel met je huisarts of een diëtist.' })));
+    h('p', { class: 'small muted', text: 'Voedingswaarden zijn schattingen. De app geeft geen medisch advies; overleg bij twijfel met je huisarts of een diëtist.' })));
 
   $('#goals-body').replaceChildren(...kids);
   updateGoalOut();
@@ -1635,7 +1601,7 @@ function updateGoalOut() {
 
   // Gewichtsdoel
   let tn;
-  if (!p.targetKg || !w) tn = 'Vul je gewicht en doelgewicht in. Dan rekent Eton uit hoeveel je per dag kunt eten.';
+  if (!p.targetKg || !w) tn = 'Vul je gewicht en doelgewicht in. Dan rekent de app uit hoeveel je per dag kunt eten.';
   else if (g.dir === 0) tn = 'Je zit op je doelgewicht. Het caloriedoel houdt je gewicht stabiel.';
   else {
     tn = 'Je wilt ' + fmt1(Math.abs(p.targetKg - w)) + ' kg ' + (g.dir < 0 ? 'afvallen' : 'aankomen') + '.';
@@ -1645,7 +1611,7 @@ function updateGoalOut() {
   goalOut.targetNote.textContent = tn;
 
   // Caloriedoel
-  goalOut.kcalBig.textContent = fmt(g.kcal) + ' kcal';
+  goalOut.kcalBig.replaceChildren(h('div', { class: 'big', style: 'font-size:inherit;color:inherit' }, fmt(g.kcal), h('small', { text: 'kcal' })));
   goalOut.manualWrap.hidden = p.kcalMode !== 'manual';
   let why;
   if (p.kcalMode === 'manual') why = g.tdee ? 'Je geschatte verbruik is ' + fmt(g.tdee) + ' kcal per dag.' : 'Je eigen doel. Vul “Over jou” in om je geschatte verbruik te zien.';
@@ -1655,8 +1621,8 @@ function updateGoalOut() {
   else why = 'Gelijk aan je geschatte verbruik van ' + fmt(g.tdee) + ' kcal.';
   goalOut.kcalWhy.textContent = why;
   let warn = '';
-  if (p.kcalMode === 'auto' && g.minor) warn = 'Onder de 18 rekent Eton geen tekort uit. Overleg met je huisarts als je wilt afvallen.';
-  else if (p.kcalMode === 'auto' && g.limited) warn = 'Dit tempo zou onder ' + fmt(g.floor) + ' kcal per dag uitkomen. Daar gaat Eton niet onder; het duurt dus iets langer.';
+  if (p.kcalMode === 'auto' && g.minor) warn = 'Onder de 18 rekent de app geen tekort uit. Overleg met je huisarts als je wilt afvallen.';
+  else if (p.kcalMode === 'auto' && g.limited) warn = 'Dit tempo zou onder ' + fmt(g.floor) + ' kcal per dag uitkomen. Daar gaat de app niet onder; het duurt dus iets langer.';
   else if (p.kcalMode === 'manual' && p.kcalManual < (g.floor || 1200)) warn = 'Dat is erg weinig. Langdurig zo laag eten kan je gezondheid schaden; overleg met je huisarts of een diëtist.';
   goalOut.kcalWarn.textContent = warn;
   goalOut.kcalWarn.hidden = !warn;
@@ -2387,7 +2353,7 @@ function showAuth(setup) {
       } catch (e) { btn.disabled = false; say(authMessage(e), 'err'); }
     });
     box.replaceChildren(
-      h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Je eetdagboek: vertel, typ of fotografeer wat je eet.' })),
+      h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Je eetdagboek: vertel, typ of fotografeer wat je eet.' })),
       form);
     (register ? name : email).focus();
   };
@@ -2412,7 +2378,7 @@ function askRecoveryCode(back) {
     showRecover(value);
   });
   $('#auth').replaceChildren(
-    h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' })),
+    h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' })),
     form);
   code.focus();
 }
@@ -2420,7 +2386,7 @@ function askRecoveryCode(back) {
 // Herstelcode of herstellink voor de beheerder: nieuw wachtwoord kiezen zonder het oude te kennen.
 async function showRecover(code) {
   const box = $('#auth');
-  const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Eton' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
+  const brand = () => h('div', {}, h('div', { class: 'auth-brand', text: 'Voeding' }), h('p', { class: 'auth-sub', text: 'Wachtwoord herstellen' }));
   let who;
   try { who = (await api('POST', '/recover', { code })).user; }
   catch (e) {
@@ -2557,7 +2523,7 @@ async function openAdmin() {
   const share = async () => {
     const url = inviteLink(data.invite);
     try {
-      if (navigator.share) { await navigator.share({ title: 'Eton', text: 'Doe mee met Eton, mijn eetdagboek-app:', url }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Voeding', text: 'Doe mee met Voeding, mijn eetdagboek-app:', url }); return; }
       await navigator.clipboard.writeText(url);
       inviteMsg.textContent = 'Link gekopieerd.';
     } catch (e) { if (e?.name !== 'AbortError') inviteMsg.textContent = 'Kopiëren lukte niet. Selecteer de link hierboven.'; }
@@ -2614,15 +2580,15 @@ async function openAdmin() {
 const healthLink = token => location.origin + '/api/health/' + token;     // voor de Opdracht
 const healthAddress = () => location.origin + '/api/health';               // voor Health Auto Export, met de sleutel in een header
 const HEALTH_STEPS = [
-  ['Open de app ', h => h('b', { text: 'Opdrachten' }), ' en tik op + voor een nieuwe opdracht. Noem hem bijvoorbeeld “Gewicht naar Eton”.'],
+  ['Open de app ', h => h('b', { text: 'Opdrachten' }), ' en tik op + voor een nieuwe opdracht. Noem hem bijvoorbeeld “Gewicht naar Voeding”.'],
   ['Voeg de actie ', h => h('b', { text: 'Zoek gezondheidsmonsters' }), ' toe (in het Engels: Find Health Samples; zoek op “gezondheid”). Stel in: type ', h => h('b', { text: 'Gewicht' }), ', startdatum in de ', h => h('b', { text: 'laatste 7 dagen' }), ', sorteer op startdatum, ', h => h('b', { text: 'oudste eerst' }), '.'],
   ['Voeg ', h => h('b', { text: 'Herhaal met elk' }), ' toe (Repeat with Each), met de gezondheidsmonsters.'],
   ['Zet binnen de herhaling een actie ', h => h('b', { text: 'Tekst' }), '. Kies in het tekstvak ', h => h('b', { text: 'Herhaal-onderdeel' }), ', tik erop, kies ', h => h('b', { text: 'Startdatum' }), ' en zet de datumnotatie op Aangepast: ', h => h('b', { text: 'yyyy-MM-dd' }), '. Typ dan een puntkomma en kies nog een keer Herhaal-onderdeel, nu met ', h => h('b', { text: 'Waarde' }), '. Het ziet eruit als: Startdatum;Waarde.'],
   ['Voeg na de herhaling ', h => h('b', { text: 'Combineer tekst' }), ' toe (Combine Text): Herhaalresultaten, met ', h => h('b', { text: 'Nieuwe regel' }), '.'],
   ['Voeg ', h => h('b', { text: 'Haal inhoud op van URL' }), ' toe (Get Contents of URL) en plak je koppellink. Tik op het pijltje: methode ', h => h('b', { text: 'POST' }), ', hoofdtekst ', h => h('b', { text: 'JSON' }), ', nieuw veld: sleutel ', h => h('b', { text: 'gewicht' }), ', type Tekst, waarde ', h => h('b', { text: 'Gecombineerde tekst' }), '.'],
   ['Wil je een seintje? Voeg ', h => h('b', { text: 'Haal woordenboekwaarde op' }), ' toe voor sleutel ', h => h('b', { text: 'melding' }), ', en daarna ', h => h('b', { text: 'Toon melding' }), '.'],
-  ['Tik op ▶ om te testen. Geef toestemming voor Gezondheid en voor het versturen naar Eton (kies “Sta altijd toe”).'],
-  ['Automatisch maken: tabblad ', h => h('b', { text: 'Automatisering' }), ' → nieuwe automatisering → ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → ', h => h('b', { text: 'Is gesloten' }), ' → ', h => h('b', { text: 'Voer direct uit' }), ' → kies je opdracht. Zo gaat je gewicht naar Eton zodra je na het wegen de weegschaal-app dichtdoet.'],
+  ['Tik op ▶ om te testen. Geef toestemming voor Gezondheid en voor het versturen naar Voeding (kies “Sta altijd toe”).'],
+  ['Automatisch maken: tabblad ', h => h('b', { text: 'Automatisering' }), ' → nieuwe automatisering → ', h => h('b', { text: 'App' }), ' → kies de app van je weegschaal → ', h => h('b', { text: 'Is gesloten' }), ' → ', h => h('b', { text: 'Voer direct uit' }), ' → kies je opdracht. Zo gaat je gewicht naar Voeding zodra je na het wegen de weegschaal-app dichtdoet.'],
 ];
 function healthSteps() {
   return h('ol', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:8px' },
@@ -2633,8 +2599,8 @@ const bold = text => h('b', { text });
 const AUTO_EXPORT_STEPS = () => [
   ['Open Health Auto Export, ga naar ', bold('Automations'), ' en maak een nieuwe automatisering van het type ', bold('REST API'), '. Laat bestaande automatiseringen gewoon staan.'],
   ['Plak bij ', bold('URL'), ' het adres.'],
-  ['Voeg een ', bold('header'), ' toe. Naam: ', bold('Authorization'), '. Waarde: plak de sleutel zoals Eton hem kopieert, dus met Bearer ervoor.'],
-  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' alleen gewicht en actieve energie. Meer heeft Eton niet nodig.'],
+  ['Voeg een ', bold('header'), ' toe. Naam: ', bold('Authorization'), '. Waarde: plak de sleutel zoals je hem hier kopieert, dus met Bearer ervoor.'],
+  [bold('Data Type'), ': Health Metrics. Kies bij ', bold('Select Health Metrics'), ' alleen gewicht en actieve energie. Meer heeft Voeding niet nodig.'],
   [bold('Export Format'), ': JSON, ', bold('Export Version'), ': Version 2, ', bold('Date Range'), ': Default (gisteren en vandaag).'],
   ['Zet ', bold('Summarize Data'), ' aan, per dag. Laat ', bold('Batch Requests'), ' uit.'],
   ['Laat hem een paar keer per dag draaien, zet hem aan en bewaar hem. Tik dan op ', bold('Run Now'), '.'],
@@ -2657,7 +2623,7 @@ function automationSteps() {
     h('p', { class: 'small', text: 'Open de app Opdrachten → tabblad Automatisering → + . Maak er één of meer:' }),
     h('ul', { class: 'small', style: 'padding-left:20px;margin:0;display:grid;gap:6px' },
       AUTOMATIONS.map(parts => h('li', {}, ...parts.map(x => typeof x === 'function' ? x(h) : x)))),
-    h('p', { class: 'small', text: 'Kies telkens “Voer direct uit” en daarna de opdracht “' + SHORTCUT_NAME + '”. Start de opdracht vaker dan nodig? Geen probleem: dubbele wegingen telt Eton maar één keer.' }));
+    h('p', { class: 'small', text: 'Kies telkens “Voer direct uit” en daarna de opdracht “' + SHORTCUT_NAME + '”. Start de opdracht vaker dan nodig? Geen probleem: dubbele wegingen telt de app maar één keer.' }));
 }
 async function openHealth() {
   accountSheet('Apple Health', h('p', { class: 'muted', text: 'Laden…' }));
@@ -2760,7 +2726,7 @@ async function openHealth() {
   const paint = () => {
     const parts = [], rows = received(), t = Math.max(data.auto || 0, data.last || 0);
     parts.push(h('section', { class: 'stackf' },
-      h('p', { class: 'small', text: 'Eton kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Eton, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.' }),
+      h('p', { class: 'small', text: 'Voeding kan als web-app niet zelf in Apple Health kijken. De app Health Auto Export op je iPhone kan dat wel, en stuurt je gegevens rechtstreeks naar Voeding, met een geheime sleutel. Automatisch versturen zit in de betaalde versie van die app.' }),
       t ? h('p', { class: 'small', text: 'Laatst ontvangen: ' + when(t) + (data.auto ? '' : ', via de opdracht') + '.' }) : null,
       rows.length ? h('ul', { class: 'small', style: 'padding-left:20px;margin:0' }, rows.map(text => h('li', { text }))) : null,
       data.active && !t ? h('p', { class: 'small', text: 'Er is nog niets binnengekomen.' }) : null,
@@ -2827,7 +2793,7 @@ async function openReader() {
   const paint = () => body.replaceChildren(h('section', { class: 'stackf' },
     h('p', { class: 'small', text: 'Met deze sleutel kan je dashboard alleen dagtotalen lezen. Het kan niets wijzigen en ziet niet wat je at.' }),
     key ? h('div', { class: 'copybox', text: key }) : null,
-    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding uit Eton. Je ziet hem maar één keer.' }) : null,
+    key ? h('p', { class: 'small', text: 'Plak de sleutel in je dashboard: Bladeren → Gegevens → Voeding. Je ziet hem maar één keer.' }) : null,
     h('div', { class: 'chips' },
       key ? h('button', { type: 'button', class: 'btn sm', onclick: copy }, 'Sleutel kopiëren')
         : data.active ? armed(h('button', { type: 'button', class: 'btn sm' }, 'Nieuwe sleutel maken'), 'Oude sleutel vervalt. Zeker?', make)
@@ -2845,7 +2811,7 @@ async function saveBackup(ev) {
     await flush();
     if (dirty.size) throw { code: 'offline' };
     const [days, profile, health] = await Promise.all([api('GET', '/store?since=2020-01-01'), api('GET', '/store/profile'), api('GET', '/store/health')]);
-    const name = 'eton-back-up-' + todayKey() + '.json';
+    const name = 'voeding-back-up-' + todayKey() + '.json';
     const file = new File([JSON.stringify({ app: 'eton', v: 1, date: todayKey(), profile: profile.doc, health: health.doc, days: days.docs })], name, { type: 'application/json' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); toast('Back-up gemaakt'); return; }
@@ -2887,7 +2853,7 @@ function toast(text, actionLabel, action) {
 function start(saved) {
   if (IN_CLAUDE || !ON_WEB) { startApp(saved); return; }
   installApp();
-  const waitBox = () => { const b = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Eton' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…')); $('#app').append(b); return b; };
+  const waitBox = () => { const b = h('div', { id: 'auth' }, h('div', { class: 'auth-brand', text: 'Voeding' }), h('div', { class: 'auth-wait' }, h('span', { class: 'spinner' }), 'Even laden…')); $('#app').append(b); return b; };
   const recovery = new URLSearchParams(location.search).get('herstel');
   if (recovery) { hasBackend = true; waitBox(); showRecover(recovery); return; }
   if (session) {
@@ -2914,7 +2880,7 @@ function startApp(saved) {
 
   $('#date-prev').addEventListener('click', () => setDate(addDays(selDate(), -1)));
   $('#date-next').addEventListener('click', () => setDate(addDays(selDate(), 1)));
-  $('#date-label').addEventListener('click', () => setDate(todayKey()));
+  $('#date-pick').addEventListener('change', e => setDate(isDateKey(e.target.value) ? e.target.value : todayKey()));
   $('#composer-text').addEventListener('click', () => openInput('auto', false));
   $('#composer-go').addEventListener('click', () => openInput('auto', true));
   $('#composer-photo').addEventListener('click', () => openInput('auto', false, true));
@@ -2943,11 +2909,12 @@ function installApp() {
     h('link', { rel: 'manifest', href: 'manifest.webmanifest' }),
     h('link', { rel: 'apple-touch-icon', href: 'icons/apple-touch-icon.png' }),
     h('link', { rel: 'icon', href: 'icons/icon-192.png' }),
-    h('meta', { name: 'theme-color', content: '#0c5a40' }),
+    h('meta', { name: 'theme-color', content: '#EEF1EA', media: '(prefers-color-scheme: light)' }),
+    h('meta', { name: 'theme-color', content: '#0E1715', media: '(prefers-color-scheme: dark)' }),
     h('meta', { name: 'mobile-web-app-capable', content: 'yes' }),
     h('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }),
-    h('meta', { name: 'apple-mobile-web-app-title', content: 'Eton' }),
-    h('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' }));
+    h('meta', { name: 'apple-mobile-web-app-title', content: 'Voeding' }),
+    h('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 

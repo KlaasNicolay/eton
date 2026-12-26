@@ -1,4 +1,5 @@
-// De server achter de zelfstandige Eton-app.
+// De server achter de voedingsapp. Voor de gebruiker heet de app Voeding; Eton is de technische naam
+// en blijft staan in de Worker, de opslag en de Opdracht, want daar hangen de dagboeken aan.
 //
 // - /api/register, /api/login   accounts: iedereen heeft een eigen dagboek
 // - /api/ai          laat Claude tekst en foto's omzetten in producten met voedingswaarden
@@ -192,6 +193,23 @@ export class Accounts extends DurableObject {
     await this.db.put('user:' + uid, { ...user, salt, hash });
     await this.dropSessions(uid, 'session:' + tokenHash);      // andere apparaten loggen uit
     return { ok: true };
+  }
+
+  // Het e-mailadres is alleen de inlognaam. Sessies blijven geldig.
+  async changeEmail(uid, password, email) {
+    const user = await this.db.get('user:' + uid);
+    if (!user) return { error: 'need_login' };
+    if (!sameBytes(await hashPassword(password, user.salt), user.hash)) return { error: 'bad_login' };
+    // Vanaf hier alleen opslag: niemand kan er tussendoor komen.
+    const now = await this.db.get('user:' + uid);
+    if (!now) return { error: 'need_login' };
+    const holder = await this.db.get('email:' + email);
+    if (holder && holder !== uid) return { error: 'email_taken' };
+    if (now.email !== email) {
+      await this.db.delete(['email:' + now.email, 'fail:' + now.email]);
+      await this.db.put({ ['email:' + email]: uid, ['user:' + uid]: { ...now, email } });
+    }
+    return { user: this.pub({ ...now, email }) };
   }
 
   async removeUser(user) {
@@ -562,7 +580,7 @@ function cleanWeights(list, keep = 60) {
 async function handleHealthHook(request, env, token, badKey = 403) {
   if (request.method !== 'POST') return json({ error: 'method' }, 405);
   const uid = await accounts(env).hookUser(await sha256(token));
-  if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Eton bij Doelen.' }, badKey);
+  if (!uid) return json({ error: 'bad_link', melding: 'Deze koppellink werkt niet meer. Maak een nieuwe in Voeding bij Doelen.' }, badKey);
   const raw = await request.text();
   if (raw.length > MAX_HEALTH) return json({ error: 'too_large', melding: 'Te veel gegevens in één keer. Zet Summarize Data aan en Include Route Data uit, of kies een kortere periode.' }, 413);
   let body = null;
@@ -580,7 +598,7 @@ async function handleHealthHook(request, env, token, badKey = 403) {
       const dates = body.datums.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
       const values = body.waarden.split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
       if (dates.length === values.length) body.gewicht = dates.map((d, i) => d + ';' + values[i]).join('\n');
-      else return json({ ok: false, error: 'bad_lists', melding: 'Eton: de datums en waarden uit Apple Health passen niet bij elkaar.' }, 400);
+      else return json({ ok: false, error: 'bad_lists', melding: 'Voeding: de datums en waarden uit Apple Health passen niet bij elkaar.' }, 400);
     }
     const field = body.gewicht ?? body.weight ?? body.weights;
     if (Array.isArray(field)) found = parseWeightLines(field.map(String).join('\n'));
@@ -595,8 +613,8 @@ async function handleHealthHook(request, env, token, badKey = 403) {
   const out = await diary(env, uid).importHealth(weights);
   const fmtKg = kg => String(kg).replace('.', ',');
   const melding = out.added || out.changed
-    ? 'Eton: ' + (out.added + out.changed) + (out.added + out.changed === 1 ? ' weging' : ' wegingen') + ' overgenomen. Laatste: ' + fmtKg(out.latest.kg) + ' kg.'
-    : 'Eton is al bij. Laatste: ' + fmtKg(out.latest.kg) + ' kg.';
+    ? 'Voeding: ' + (out.added + out.changed) + (out.added + out.changed === 1 ? ' weging' : ' wegingen') + ' overgenomen. Laatste: ' + fmtKg(out.latest.kg) + ' kg.'
+    : 'Voeding is al bij. Laatste: ' + fmtKg(out.latest.kg) + ' kg.';
   return say({ ok: true, added: out.added, changed: out.changed, melding });
 }
 
@@ -802,6 +820,13 @@ export default {
       if (!body || typeof body.old !== 'string' || body.old.length > 200) return json({ error: 'bad_login' }, 400);
       if (!validPassword(body.new)) return json({ error: 'bad_password' }, 400);
       return reply(await accounts(env).changePassword(user.id, tokenHash, body.old, body.new), 400);
+    }
+    if (path === '/api/email' && method === 'POST') {
+      const body = await readJson(request);
+      const email = cleanEmail(body?.email);
+      if (!body || typeof body.password !== 'string' || body.password.length > 200) return json({ error: 'bad_login' }, 400);
+      if (!validEmail(email)) return json({ error: 'bad_email' }, 400);
+      return reply(await accounts(env).changeEmail(user.id, body.password, email), 400);
     }
     if (path === '/api/account' && method === 'DELETE') {
       const body = await readJson(request);
